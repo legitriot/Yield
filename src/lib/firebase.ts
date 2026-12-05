@@ -8,8 +8,10 @@ import {
   doc,
   getDoc,
   getDocFromServer,
+  getDocs,
   getFirestore,
   initializeFirestore,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -271,9 +273,90 @@ export async function ensureUserWorkspaceAndSeed(
         seededDefaults: true,
         updatedAt: serverTimestamp(),
       });
+      try {
+        window.localStorage.setItem(`yield_cloud_seed_cleaned_v2_${uid}`, '1');
+      } catch {
+        // Ignore storage errors
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, userPath);
     }
+  }
+}
+
+export async function cleanupSeededCloudDefaults(uid: string): Promise<void> {
+  const markerKey = `yield_cloud_seed_cleaned_v2_${uid}`;
+  try {
+    if (window.localStorage.getItem(markerKey) === '1') {
+      return;
+    }
+  } catch {
+    // Proceed if localStorage is unavailable
+  }
+
+  const beansPath = `users/${uid}/beans`;
+  let remainingActiveBeanId = '';
+  let removedActiveGuji = false;
+
+  try {
+    const beansSnap = await getDocs(
+      query(collection(db, 'users', uid, 'beans'), where('ownerId', '==', uid), limit(100))
+    );
+    const gujiIds: string[] = [];
+    beansSnap.forEach((docSnap) => {
+      const data = docSnap.data();
+      const name = typeof data.name === 'string' ? data.name : '';
+      const isGuji =
+        docSnap.id === 'bean-guji-wamena' || name.toLowerCase().includes('guji wamena');
+      if (isGuji) {
+        gujiIds.push(docSnap.id);
+        removedActiveGuji = true;
+      } else if (!remainingActiveBeanId && data.archived !== true) {
+        remainingActiveBeanId = docSnap.id;
+      }
+    });
+
+    for (const beanId of gujiIds) {
+      await deleteBeanFromCloud(uid, beanId);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, beansPath);
+  }
+
+  const logsPath = `users/${uid}/logs`;
+  try {
+    const logsSnap = await getDocs(
+      query(collection(db, 'users', uid, 'logs'), where('ownerId', '==', uid), limit(100))
+    );
+    const seededLogIds: string[] = [];
+    logsSnap.forEach((docSnap) => {
+      if (!docSnap.id.startsWith('brew-')) {
+        seededLogIds.push(docSnap.id);
+      }
+    });
+
+    for (const logId of seededLogIds) {
+      await deleteBrewLogFromCloud(uid, logId);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, logsPath);
+  }
+
+  if (removedActiveGuji) {
+    try {
+      const userSnap = await getDoc(doc(db, 'users', uid));
+      if (userSnap.exists() && userSnap.data()?.activeBeanId === 'bean-guji-wamena') {
+        await updateUserPreferencesInCloud(uid, { activeBeanId: remainingActiveBeanId });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+    }
+  }
+
+  try {
+    window.localStorage.setItem(markerKey, '1');
+  } catch {
+    // Ignore storage errors
   }
 }
 

@@ -140,7 +140,8 @@ export function BrewConfigurator({
         : t.coarserThanTarget(recommendedGrindLabel);
 
   const ratioStep = config.methodId === 'espresso' ? 0.1 : 0.5;
-  const minRatio = config.methodId === 'espresso' ? 1.0 : 8.0;
+  const minRatio =
+    config.methodId === 'espresso' ? 1.0 : config.methodId === 'aeropress' ? 3.0 : 8.0;
   const maxRatio = config.methodId === 'espresso' ? 4.5 : 20.0;
 
   const defaultRecipeDurationSec = getRecipeDurationSec(activeRecipe);

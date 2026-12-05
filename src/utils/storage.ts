@@ -12,6 +12,11 @@ export interface GuestWorkspaceState {
   activeMethodId?: BrewMethodId;
   activeRecipeId?: string;
   activeBeanId?: string;
+  cleanedSeedDefaultsV2?: boolean;
+}
+
+function isGujiWamenaBean(bean: CoffeeBean): boolean {
+  return bean.id === 'bean-guji-wamena' || bean.name.toLowerCase().includes('guji wamena');
 }
 
 export function loadGuestWorkspace(): GuestWorkspaceState | null {
@@ -20,7 +25,35 @@ export function loadGuestWorkspace(): GuestWorkspaceState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return null;
-    return parsed as GuestWorkspaceState;
+
+    const state = parsed as GuestWorkspaceState;
+    if (!state.cleanedSeedDefaultsV2) {
+      const cleanedBeans = Array.isArray(state.beans)
+        ? state.beans.filter((bean) => !isGujiWamenaBean(bean))
+        : state.beans;
+      const cleanedLogs = Array.isArray(state.logs)
+        ? state.logs.filter((entry) => typeof entry.id === 'string' && entry.id.startsWith('brew-'))
+        : state.logs;
+      const firstActiveBean = Array.isArray(cleanedBeans)
+        ? cleanedBeans.find((b) => !b.archived)
+        : undefined;
+      const nextActiveBeanId =
+        state.activeBeanId === 'bean-guji-wamena'
+          ? firstActiveBean?.id ?? ''
+          : state.activeBeanId;
+
+      const migrated: GuestWorkspaceState = {
+        ...state,
+        beans: cleanedBeans,
+        logs: cleanedLogs,
+        activeBeanId: nextActiveBeanId,
+        cleanedSeedDefaultsV2: true,
+      };
+      saveGuestWorkspace(migrated);
+      return migrated;
+    }
+
+    return state;
   } catch {
     return null;
   }

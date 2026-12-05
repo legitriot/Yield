@@ -27,6 +27,7 @@ import { TRANSLATIONS, getRecipeLocalized } from './i18n/translations';
 import {
   DEFAULT_PINNED_METHODS,
   auth,
+  cleanupSeededCloudDefaults,
   deleteBeanFromCloud,
   deleteBrewLogFromCloud,
   ensureUserWorkspaceAndSeed,
@@ -176,6 +177,7 @@ export default function App() {
       activeMethodId: config.methodId,
       activeRecipeId: config.recipeId,
       activeBeanId: config.beanId,
+      cleanedSeedDefaultsV2: true,
     });
   }, [
     authReady,
@@ -236,6 +238,7 @@ export default function App() {
           INITIAL_COFFEE_BEANS,
           INITIAL_SAMPLE_LOGS
         );
+        await cleanupSeededCloudDefaults(user.uid);
         if (!cancelled) {
           setWorkspaceReadyUid(user.uid);
         }
@@ -854,7 +857,7 @@ export default function App() {
                   : 'text-ink-muted border-transparent hover:text-ink'
               }`}
             >
-              {t.navJournal} ({logs.length})
+              {t.navJournal}
             </button>
             <button
               type="button"
@@ -1097,9 +1100,7 @@ export default function App() {
             }`}
           >
             <BookOpen className="w-5 h-5" strokeWidth={activeTab === 'journal' ? 2.2 : 1.75} />
-            <span className="text-[11px] leading-none">
-              {t.navJournal} ({logs.length})
-            </span>
+            <span className="text-[11px] leading-none">{t.navJournal}</span>
           </button>
 
           <button
