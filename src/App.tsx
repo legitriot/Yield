@@ -1,11 +1,13 @@
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
+  ArrowRight,
   BookOpen,
   ChevronDown,
   ChevronUp,
   Coffee,
   Plus,
   Settings,
+  Timer,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddBeanModal } from './components/AddBeanModal';
@@ -13,7 +15,7 @@ import { BrewConfigurator } from './components/BrewConfigurator';
 import { BrewJournal } from './components/BrewJournal';
 import { LogBrewModal } from './components/LogBrewModal';
 import { SettingsPage } from './components/SettingsPage';
-import { StepTimerList } from './components/StepTimerList';
+import { ActiveTimerBannerState, StepTimerList } from './components/StepTimerList';
 import {
   INITIAL_COFFEE_BEANS,
   INITIAL_SAMPLE_LOGS,
@@ -33,6 +35,7 @@ import {
   ensureUserWorkspaceAndSeed,
   googleProvider,
   isTransientNetworkError,
+  migrateGuestRecordsToCloud,
   saveBeanToCloud,
   saveBrewLogToCloud,
   setBeanArchivedInCloud,
@@ -48,15 +51,22 @@ import {
   BrewLogEntry,
   BrewMethodId,
   CoffeeBean,
+  DialInSnapshot,
   GrindLevelId,
   Language,
   ThemeMode,
   UnitSystem,
 } from './types/brew';
-import { formatRatio, formatWeight } from './utils/format';
-import { loadGuestWorkspace, saveGuestWorkspace } from './utils/storage';
+import { formatRatio, formatSeconds, formatWeight } from './utils/format';
+import {
+  loadDialInMemory,
+  loadGuestWorkspace,
+  saveDialInMemory,
+  saveGuestWorkspace,
+} from './utils/storage';
 
 type ActiveTab = 'journal' | 'brew' | 'settings';
+type MobileBrewPane = 'setup' | 'timer';
 
 const THEME_META_COLORS: Record<Exclude<ThemeMode, 'system'>, string> = {
   light: '#ffffff',
@@ -64,9 +74,14 @@ const THEME_META_COLORS: Record<Exclude<ThemeMode, 'system'>, string> = {
   pastel: '#fff5f5',
 };
 
+function makeDialInKey(beanId: string, methodId: BrewMethodId): string {
+  return `${beanId || 'default'}:${methodId}`;
+}
+
 export default function App() {
   const defaultRecipe = getRecipeById('v60-hoffmann-1cup');
   const initialGuest = useMemo(() => loadGuestWorkspace(), []);
+  const initialDialIn = useMemo(() => loadDialInMemory(), []);
 
   const initialBeans =
     initialGuest?.beans && Array.isArray(initialGuest.beans)
@@ -76,18 +91,28 @@ export default function App() {
     initialGuest?.logs && Array.isArray(initialGuest.logs)
       ? initialGuest.logs
       : INITIAL_SAMPLE_LOGS;
-  const initialRecipe = initialGuest?.activeRecipeId
-    ? getRecipeById(initialGuest.activeRecipeId)
-    : defaultRecipe;
-  const initialGrind = getGrindById(initialRecipe.recommendedGrind);
   const initialActiveBeans = initialBeans.filter((b) => !b.archived);
+
+  const savedLastConfig = initialDialIn.lastConfig ?? initialGuest?.lastConfig;
+  const initialRecipe = savedLastConfig?.recipeId
+    ? getRecipeById(savedLastConfig.recipeId)
+    : initialGuest?.activeRecipeId
+      ? getRecipeById(initialGuest.activeRecipeId)
+      : defaultRecipe;
+  const initialGrind = getGrindById(
+    savedLastConfig?.grindLevel ?? initialRecipe.recommendedGrind
+  );
   const initialBeanId =
-    initialGuest?.activeBeanId &&
-    initialActiveBeans.some((b) => b.id === initialGuest.activeBeanId)
-      ? initialGuest.activeBeanId
-      : initialActiveBeans[0]?.id ?? '';
+    savedLastConfig?.beanId &&
+    initialActiveBeans.some((b) => b.id === savedLastConfig.beanId)
+      ? savedLastConfig.beanId
+      : initialGuest?.activeBeanId &&
+          initialActiveBeans.some((b) => b.id === initialGuest.activeBeanId)
+        ? initialGuest.activeBeanId
+        : initialActiveBeans[0]?.id ?? '';
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('brew');
+  const [mobileBrewPane, setMobileBrewPane] = useState<MobileBrewPane>('setup');
   const [theme, setTheme] = useState<ThemeMode>(
     initialGuest?.theme && ['light', 'dark', 'pastel', 'system'].includes(initialGuest.theme)
       ? initialGuest.theme
@@ -118,16 +143,35 @@ export default function App() {
   const [cloudBeansLoaded, setCloudBeansLoaded] = useState(false);
   const [cloudLogsLoaded, setCloudLogsLoaded] = useState(false);
 
+  const [dialInByKey, setDialInByKey] = useState<Record<string, DialInSnapshot>>(
+    initialDialIn.byKey
+  );
+
   const [config, setConfig] = useState<BrewConfig>(() => ({
-    methodId: initialGuest?.activeMethodId ?? initialRecipe.methodId,
+    methodId: savedLastConfig?.methodId ?? initialGuest?.activeMethodId ?? initialRecipe.methodId,
     recipeId: initialRecipe.id,
     beanId: initialBeanId,
-    grindLevel: initialRecipe.recommendedGrind,
-    grinderClicks: initialGrind.defaultClicks,
-    doseGrams: initialRecipe.defaultDose,
-    ratio: initialRecipe.ratio,
-    waterTempC: initialRecipe.waterTempC,
-    targetTimeSec: getRecipeDurationSec(initialRecipe),
+    grindLevel: savedLastConfig?.grindLevel ?? initialRecipe.recommendedGrind,
+    grinderClicks:
+      typeof savedLastConfig?.grinderClicks === 'number'
+        ? savedLastConfig.grinderClicks
+        : initialGrind.defaultClicks,
+    doseGrams:
+      typeof savedLastConfig?.doseGrams === 'number' && savedLastConfig.doseGrams > 0
+        ? savedLastConfig.doseGrams
+        : initialRecipe.defaultDose,
+    ratio:
+      typeof savedLastConfig?.ratio === 'number' && savedLastConfig.ratio > 0
+        ? savedLastConfig.ratio
+        : initialRecipe.ratio,
+    waterTempC:
+      typeof savedLastConfig?.waterTempC === 'number'
+        ? savedLastConfig.waterTempC
+        : initialRecipe.waterTempC,
+    targetTimeSec:
+      typeof savedLastConfig?.targetTimeSec === 'number' && savedLastConfig.targetTimeSec > 0
+        ? savedLastConfig.targetTimeSec
+        : getRecipeDurationSec(initialRecipe),
   }));
 
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
@@ -136,12 +180,23 @@ export default function App() {
   const [beanModalSource, setBeanModalSource] = useState<'brew' | 'journal' | 'log'>('brew');
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [hasScrolledPastRecipe, setHasScrolledPastRecipe] = useState(false);
-  const [brewProgress, setBrewProgress] = useState<number>(0);
   const [capturedBrewTimeSec, setCapturedBrewTimeSec] = useState<number>(180);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastShowView, setToastShowView] = useState<boolean>(false);
+  const [timerBanner, setTimerBanner] = useState<ActiveTimerBannerState>({
+    isRunning: false,
+    hasElapsed: false,
+    isOvertime: false,
+    allComplete: false,
+    totalElapsedSec: 0,
+    totalDurationSec: getRecipeDurationSec(initialRecipe),
+    activeStepTitle: '',
+  });
 
+  const setupSectionRef = useRef<HTMLDivElement | null>(null);
   const recipeSectionRef = useRef<HTMLElement | null>(null);
+  const stickyProgressWrapRef = useRef<HTMLDivElement | null>(null);
+  const stickyProgressFillRef = useRef<HTMLDivElement | null>(null);
   const hydratedPrefsRef = useRef<boolean>(false);
   const lastContentTabRef = useRef<'journal' | 'brew'>('brew');
   const liveElapsedSecRef = useRef<number>(0);
@@ -160,9 +215,16 @@ export default function App() {
     if (tab === 'journal' || tab === 'brew') {
       lastContentTabRef.current = tab;
     }
-    setIsFocusMode(false);
     setActiveTab(tab);
   };
+
+  // Persist dial-in config & per-bean/method memory across reloads (for both guests and signed-in users)
+  useEffect(() => {
+    saveDialInMemory({
+      lastConfig: config,
+      byKey: dialInByKey,
+    });
+  }, [config, dialInByKey]);
 
   // Persist guest workspace locally whenever signed out
   useEffect(() => {
@@ -177,21 +239,10 @@ export default function App() {
       activeMethodId: config.methodId,
       activeRecipeId: config.recipeId,
       activeBeanId: config.beanId,
+      lastConfig: config,
       cleanedSeedDefaultsV2: true,
     });
-  }, [
-    authReady,
-    user,
-    lang,
-    theme,
-    unitSystem,
-    pinnedMethods,
-    beans,
-    logs,
-    config.methodId,
-    config.recipeId,
-    config.beanId,
-  ]);
+  }, [authReady, user, lang, theme, unitSystem, pinnedMethods, beans, logs, config]);
 
   // Track Firebase Authentication state
   useEffect(() => {
@@ -216,7 +267,7 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Provision parent /users/{uid} doc & seed Xav Coffee Works defaults once per new cloud account
+  // Provision parent /users/{uid} doc, seed defaults once, and migrate any guest beans/logs to cloud
   useEffect(() => {
     if (!authReady || !user) return;
     let cancelled = false;
@@ -239,12 +290,29 @@ export default function App() {
           INITIAL_SAMPLE_LOGS
         );
         await cleanupSeededCloudDefaults(user.uid);
+
+        const guest = loadGuestWorkspace();
+        if (guest && (Array.isArray(guest.beans) || Array.isArray(guest.logs))) {
+          const { migratedBeans, migratedLogs } = await migrateGuestRecordsToCloud(
+            user.uid,
+            Array.isArray(guest.beans) ? guest.beans : [],
+            Array.isArray(guest.logs) ? guest.logs : []
+          );
+          const totalMigrated = migratedBeans + migratedLogs;
+          if (!cancelled && totalMigrated > 0) {
+            setToastMessage(TRANSLATIONS[lang].guestMigratedToast(totalMigrated));
+            setToastShowView(false);
+          }
+        }
+
         if (!cancelled) {
           setWorkspaceReadyUid(user.uid);
         }
       } catch (err) {
         if (cancelled) return;
         if (isTransientNetworkError(err)) {
+          // With IndexedDB persistentLocalCache, allow listeners to attach from cache even while offline
+          setWorkspaceReadyUid(user.uid);
           if (retryTimer !== null) {
             window.clearTimeout(retryTimer);
           }
@@ -252,7 +320,7 @@ export default function App() {
             if (!cancelled) {
               void initWorkspace();
             }
-          }, 4000);
+          }, 5000);
         } else {
           setCloudError(err instanceof Error ? err : new Error(String(err)));
         }
@@ -276,7 +344,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user?.uid]);
 
-  // Attach real-time Firestore listeners only once authenticated & parent document is ready
+  // Attach real-time Firestore listeners once authenticated
   useEffect(() => {
     if (!authReady || !user || workspaceReadyUid !== user.uid) return;
 
@@ -291,22 +359,29 @@ export default function App() {
 
         if (!hydratedPrefsRef.current) {
           hydratedPrefsRef.current = true;
+          // Preserve user's locally persisted dial-in parameters if they match the active method/recipe
+          const localMem = loadDialInMemory();
           if (prefs.activeMethodId || prefs.activeRecipeId || prefs.activeBeanId) {
-            const targetRecipe = prefs.activeRecipeId
-              ? getRecipeById(prefs.activeRecipeId)
-              : defaultRecipe;
-            const targetGrind = getGrindById(targetRecipe.recommendedGrind);
+            const targetMethod = prefs.activeMethodId ?? config.methodId;
+            const targetBean = prefs.activeBeanId ?? config.beanId;
+            const savedDial = localMem.byKey[makeDialInKey(targetBean, targetMethod)];
+            const targetRecipe = getRecipeById(
+              savedDial?.recipeId ?? prefs.activeRecipeId ?? defaultRecipe.id
+            );
+            const targetGrind = getGrindById(
+              savedDial?.grindLevel ?? targetRecipe.recommendedGrind
+            );
             setConfig((prev) => ({
               ...prev,
-              methodId: prefs.activeMethodId ?? targetRecipe.methodId,
+              methodId: targetMethod,
               recipeId: targetRecipe.id,
-              beanId: prefs.activeBeanId ?? prev.beanId,
-              grindLevel: targetRecipe.recommendedGrind,
-              grinderClicks: targetGrind.defaultClicks,
-              doseGrams: targetRecipe.defaultDose,
-              ratio: targetRecipe.ratio,
-              waterTempC: targetRecipe.waterTempC,
-              targetTimeSec: getRecipeDurationSec(targetRecipe),
+              beanId: targetBean || prev.beanId,
+              grindLevel: savedDial?.grindLevel ?? targetRecipe.recommendedGrind,
+              grinderClicks: savedDial?.grinderClicks ?? targetGrind.defaultClicks,
+              doseGrams: savedDial?.doseGrams ?? targetRecipe.defaultDose,
+              ratio: savedDial?.ratio ?? targetRecipe.ratio,
+              waterTempC: savedDial?.waterTempC ?? targetRecipe.waterTempC,
+              targetTimeSec: savedDial?.targetTimeSec ?? getRecipeDurationSec(targetRecipe),
             }));
           }
         }
@@ -398,7 +473,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  // Reveal sticky summary bar only after scrolling past Section 03 (Brew Recipe)
+  // Reveal sticky summary bar only after scrolling past Section 03 (Brew Recipe) or in Focus Mode
   useEffect(() => {
     if (activeTab !== 'brew' || isFocusMode) {
       setHasScrolledPastRecipe(false);
@@ -411,7 +486,7 @@ export default function App() {
         return;
       }
       if (window.innerWidth < 1024) {
-        setHasScrolledPastRecipe(window.scrollY > 360);
+        setHasScrolledPastRecipe(mobileBrewPane === 'timer' || window.scrollY > 360);
         return;
       }
       const el = recipeSectionRef.current;
@@ -430,7 +505,7 @@ export default function App() {
       window.removeEventListener('scroll', updateScrollState);
       window.removeEventListener('resize', updateScrollState);
     };
-  }, [activeTab, isFocusMode]);
+  }, [activeTab, isFocusMode, mobileBrewPane]);
 
   const activeRecipe = useMemo(() => getRecipeById(config.recipeId), [config.recipeId]);
   const activeBeans = useMemo(() => beans.filter((b) => !b.archived), [beans]);
@@ -438,6 +513,16 @@ export default function App() {
     () => activeBeans.find((b) => b.id === config.beanId) ?? activeBeans[0],
     [activeBeans, config.beanId]
   );
+
+  // Find the most recent logged brew for the currently selected bean (for 1-tap inline repeat)
+  const lastBeanLog = useMemo(() => {
+    if (!activeBean) return undefined;
+    const normalizedName = activeBean.name.toLowerCase();
+    return logs.find(
+      (entry) =>
+        entry.beanId === activeBean.id || entry.coffeeName.toLowerCase() === normalizedName
+    );
+  }, [logs, activeBean]);
 
   const localizedActiveRecipe = useMemo(
     () =>
@@ -453,6 +538,18 @@ export default function App() {
     [activeRecipe, config.doseGrams, config.ratio, config.targetTimeSec]
   );
 
+  // Direct DOM progress update — eliminates 10Hz root <App /> re-renders while timer ticks
+  const handleProgressTick = useCallback((progress: number) => {
+    const clamped = Math.max(0, Math.min(1, progress));
+    if (stickyProgressWrapRef.current) {
+      stickyProgressWrapRef.current.style.opacity = clamped > 0 ? '1' : '0';
+      stickyProgressWrapRef.current.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+    }
+    if (stickyProgressFillRef.current) {
+      stickyProgressFillRef.current.style.transform = `scaleX(${clamped})`;
+    }
+  }, []);
+
   const showToast = (msg: string, withView = false) => {
     setToastMessage(msg);
     setToastShowView(withView);
@@ -467,9 +564,25 @@ export default function App() {
   const syncPrefsIfSignedIn = (
     partial: Parameters<typeof updateUserPreferencesInCloud>[1]
   ) => {
-    if (user && workspaceReadyUid === user.uid) {
+    if (user) {
       void updateUserPreferencesInCloud(user.uid, partial).catch(reportCloudError);
     }
+  };
+
+  const saveDialInSnapshot = (beanId: string, methodId: BrewMethodId, next: BrewConfig) => {
+    const key = makeDialInKey(beanId, methodId);
+    setDialInByKey((prev) => ({
+      ...prev,
+      [key]: {
+        recipeId: next.recipeId,
+        grindLevel: next.grindLevel,
+        grinderClicks: next.grinderClicks,
+        doseGrams: next.doseGrams,
+        ratio: next.ratio,
+        waterTempC: next.waterTempC,
+        targetTimeSec: next.targetTimeSec,
+      },
+    }));
   };
 
   const handleSignIn = async () => {
@@ -517,19 +630,24 @@ export default function App() {
 
   const handleSelectMethod = (methodId: BrewMethodId) => {
     if (methodId === config.methodId) return;
+    const savedDial = dialInByKey[makeDialInKey(config.beanId, methodId)];
     const recipes = getRecipesForMethod(methodId);
-    const nextRecipe = recipes[0];
-    const nextGrind = getGrindById(nextRecipe.recommendedGrind);
+    const nextRecipe =
+      savedDial && recipes.some((r) => r.id === savedDial.recipeId)
+        ? getRecipeById(savedDial.recipeId)
+        : recipes[0];
+    const nextGrind = getGrindById(savedDial?.grindLevel ?? nextRecipe.recommendedGrind);
+
     setConfig((prev) => ({
       ...prev,
       methodId,
       recipeId: nextRecipe.id,
-      grindLevel: nextRecipe.recommendedGrind,
-      grinderClicks: nextGrind.defaultClicks,
-      doseGrams: nextRecipe.defaultDose,
-      ratio: nextRecipe.ratio,
-      waterTempC: nextRecipe.waterTempC,
-      targetTimeSec: getRecipeDurationSec(nextRecipe),
+      grindLevel: savedDial?.grindLevel ?? nextRecipe.recommendedGrind,
+      grinderClicks: savedDial?.grinderClicks ?? nextGrind.defaultClicks,
+      doseGrams: savedDial?.doseGrams ?? nextRecipe.defaultDose,
+      ratio: savedDial?.ratio ?? nextRecipe.ratio,
+      waterTempC: savedDial?.waterTempC ?? nextRecipe.waterTempC,
+      targetTimeSec: savedDial?.targetTimeSec ?? getRecipeDurationSec(nextRecipe),
     }));
     syncPrefsIfSignedIn({ activeMethodId: methodId, activeRecipeId: nextRecipe.id });
   };
@@ -549,20 +667,36 @@ export default function App() {
     setPinnedMethods(nextPinned);
     syncPrefsIfSignedIn({ pinnedMethods: nextPinned });
 
-    // If the currently active method was unpinned, switch cleanly to the first pinned method
     if (isPinned && config.methodId === methodId && nextPinned[0]) {
       handleSelectMethod(nextPinned[0]);
     }
   };
 
   const handleSelectBean = (beanId: string) => {
-    setConfig((prev) => ({ ...prev, beanId }));
+    const savedDial = dialInByKey[makeDialInKey(beanId, config.methodId)];
+    if (savedDial) {
+      const targetRecipe = getRecipeById(savedDial.recipeId);
+      setConfig((prev) => ({
+        ...prev,
+        beanId,
+        recipeId: targetRecipe.id,
+        grindLevel: savedDial.grindLevel,
+        grinderClicks: savedDial.grinderClicks,
+        doseGrams: savedDial.doseGrams,
+        ratio: savedDial.ratio,
+        waterTempC: savedDial.waterTempC,
+        targetTimeSec: savedDial.targetTimeSec,
+      }));
+    } else {
+      setConfig((prev) => ({ ...prev, beanId }));
+    }
     syncPrefsIfSignedIn({ activeBeanId: beanId });
   };
 
   const handleSelectBeanFromJournal = (beanId: string) => {
     handleSelectBean(beanId);
     setIsFocusMode(false);
+    setMobileBrewPane('setup');
     navigateToTab('brew');
   };
 
@@ -584,7 +718,7 @@ export default function App() {
 
     if (isEdit) {
       showToast(t.toastBeanUpdated(bean.name));
-      if (user && workspaceReadyUid === user.uid) {
+      if (user) {
         void updateBeanInCloud(user.uid, bean).catch(reportCloudError);
       } else {
         setBeans((prev) => prev.map((item) => (item.id === bean.id ? bean : item)));
@@ -598,7 +732,7 @@ export default function App() {
     }
     showToast(t.toastBeanAdded(bean.name));
 
-    if (user && workspaceReadyUid === user.uid) {
+    if (user) {
       void saveBeanToCloud(user.uid, bean)
         .then(() => {
           if (shouldAutoSelect) {
@@ -620,7 +754,7 @@ export default function App() {
     }
     showToast(t.toastBeanArchived(targetBean?.name ?? t.untitledCoffee));
 
-    if (user && workspaceReadyUid === user.uid) {
+    if (user) {
       void setBeanArchivedInCloud(user.uid, beanId, true)
         .then(() => {
           if (config.beanId === beanId) {
@@ -643,7 +777,7 @@ export default function App() {
     }
     showToast(t.toastBeanRestored(targetBean?.name ?? t.untitledCoffee));
 
-    if (user && workspaceReadyUid === user.uid) {
+    if (user) {
       void setBeanArchivedInCloud(user.uid, beanId, false)
         .then(() => {
           if (shouldSelectRestored) {
@@ -667,7 +801,7 @@ export default function App() {
     }
     showToast(t.toastBeanDeleted);
 
-    if (user && workspaceReadyUid === user.uid) {
+    if (user) {
       void deleteBeanFromCloud(user.uid, beanId)
         .then(() => {
           if (config.beanId === beanId) {
@@ -683,8 +817,8 @@ export default function App() {
   const handleSelectRecipe = (recipeId: string) => {
     const nextRecipe = getRecipeById(recipeId);
     const nextGrind = getGrindById(nextRecipe.recommendedGrind);
-    setConfig((prev) => ({
-      ...prev,
+    const nextConfig: BrewConfig = {
+      ...config,
       methodId: nextRecipe.methodId,
       recipeId: nextRecipe.id,
       grindLevel: nextRecipe.recommendedGrind,
@@ -693,37 +827,54 @@ export default function App() {
       ratio: nextRecipe.ratio,
       waterTempC: nextRecipe.waterTempC,
       targetTimeSec: getRecipeDurationSec(nextRecipe),
-    }));
+    };
+    setConfig(nextConfig);
+    saveDialInSnapshot(nextConfig.beanId, nextConfig.methodId, nextConfig);
     syncPrefsIfSignedIn({ activeMethodId: nextRecipe.methodId, activeRecipeId: nextRecipe.id });
   };
 
+  // Preserve custom grinderClicks if still within the selected grind tier's clickRange
   const handleSelectGrind = (grindLevel: GrindLevelId) => {
     const spec = getGrindById(grindLevel);
-    setConfig((prev) => ({
-      ...prev,
-      grindLevel,
-      grinderClicks: spec.defaultClicks,
-    }));
+    const [minClick, maxClick] = spec.clickRange;
+    setConfig((prev) => {
+      const keepExistingClicks = prev.grinderClicks >= minClick && prev.grinderClicks <= maxClick;
+      const next: BrewConfig = {
+        ...prev,
+        grindLevel,
+        grinderClicks: keepExistingClicks ? prev.grinderClicks : spec.defaultClicks,
+      };
+      saveDialInSnapshot(next.beanId, next.methodId, next);
+      return next;
+    });
+  };
+
+  const updateConfigAndDialIn = (updater: (prev: BrewConfig) => BrewConfig) => {
+    setConfig((prev) => {
+      const next = updater(prev);
+      saveDialInSnapshot(next.beanId, next.methodId, next);
+      return next;
+    });
   };
 
   const handleChangeClicks = (grinderClicks: number) => {
-    setConfig((prev) => ({ ...prev, grinderClicks }));
+    updateConfigAndDialIn((prev) => ({ ...prev, grinderClicks }));
   };
 
   const handleChangeDose = (doseGrams: number) => {
-    setConfig((prev) => ({ ...prev, doseGrams }));
+    updateConfigAndDialIn((prev) => ({ ...prev, doseGrams }));
   };
 
   const handleChangeRatio = (ratio: number) => {
-    setConfig((prev) => ({ ...prev, ratio }));
+    updateConfigAndDialIn((prev) => ({ ...prev, ratio }));
   };
 
   const handleChangeTemp = (waterTempC: number) => {
-    setConfig((prev) => ({ ...prev, waterTempC }));
+    updateConfigAndDialIn((prev) => ({ ...prev, waterTempC }));
   };
 
   const handleChangeTargetTime = (targetTimeSec: number) => {
-    setConfig((prev) => ({ ...prev, targetTimeSec }));
+    updateConfigAndDialIn((prev) => ({ ...prev, targetTimeSec }));
   };
 
   const handleElapsedChange = useCallback((elapsedSec: number) => {
@@ -745,7 +896,22 @@ export default function App() {
     setIsLogModalOpen(false);
     showToast(t.toastLogged(entry.coffeeName), true);
 
-    if (user && workspaceReadyUid === user.uid) {
+    // Record this dialed-in brew into per-(bean, method) memory for instant future recall
+    const dialKey = makeDialInKey(entry.beanId ?? config.beanId, entry.methodId);
+    setDialInByKey((prev) => ({
+      ...prev,
+      [dialKey]: {
+        recipeId: entry.recipeId,
+        grindLevel: entry.grindLevel,
+        grinderClicks: entry.grinderClicks,
+        doseGrams: entry.doseGrams,
+        ratio: entry.ratio,
+        waterTempC: entry.waterTempC,
+        targetTimeSec: entry.targetTimeSec,
+      },
+    }));
+
+    if (user) {
       void saveBrewLogToCloud(user.uid, entry).catch(reportCloudError);
     } else {
       setLogs((prev) => [entry, ...prev]);
@@ -759,29 +925,33 @@ export default function App() {
 
     const nextBeanId = matchedBean?.id ?? config.beanId;
     const loadedRecipe = getRecipeById(entry.recipeId);
-    setConfig((prev) => ({
+    const nextConfig: BrewConfig = {
       methodId: entry.methodId,
       recipeId: entry.recipeId,
-      beanId: nextBeanId || prev.beanId,
+      beanId: nextBeanId || config.beanId,
       grindLevel: entry.grindLevel,
       grinderClicks: entry.grinderClicks,
       doseGrams: entry.doseGrams,
       ratio: entry.ratio,
       waterTempC: entry.waterTempC ?? loadedRecipe.waterTempC,
       targetTimeSec: entry.targetTimeSec || getRecipeDurationSec(loadedRecipe),
-    }));
+    };
+    setConfig(nextConfig);
+    saveDialInSnapshot(nextConfig.beanId, nextConfig.methodId, nextConfig);
     syncPrefsIfSignedIn({
       activeMethodId: entry.methodId,
       activeRecipeId: entry.recipeId,
       activeBeanId: nextBeanId,
     });
     setIsFocusMode(false);
+    setMobileBrewPane('timer');
     navigateToTab('brew');
     const methodLabel = t.methodNames[entry.methodId]?.name ?? entry.methodName;
     showToast(t.toastLoaded(methodLabel, formatWeight(entry.doseGrams, unitSystem)));
   };
 
   const handleEnterFocusMode = () => {
+    setMobileBrewPane('timer');
     if (!isFocusMode) {
       setIsFocusMode(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -789,9 +959,14 @@ export default function App() {
   };
 
   const handleToggleSetupFromSticky = () => {
-    if (isFocusMode) {
-      setIsFocusMode(false);
+    setIsFocusMode(false);
+    if (window.innerWidth < 1024) {
+      setMobileBrewPane('setup');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (setupSectionRef.current) {
+      setupSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -800,7 +975,7 @@ export default function App() {
   const handleUpdateNotes = (id: string, notes: string) => {
     showToast(t.toastNotesUpdated);
 
-    if (user && workspaceReadyUid === user.uid) {
+    if (user) {
       void updateBrewLogNotesInCloud(user.uid, id, notes).catch(reportCloudError);
     } else {
       setLogs((prev) => prev.map((item) => (item.id === id ? { ...item, notes } : item)));
@@ -810,7 +985,7 @@ export default function App() {
   const handleDeleteLog = (id: string) => {
     showToast(t.toastDeleted);
 
-    if (user && workspaceReadyUid === user.uid) {
+    if (user) {
       void deleteBrewLogFromCloud(user.uid, id).catch(reportCloudError);
     } else {
       setLogs((prev) => prev.filter((item) => item.id !== id));
@@ -818,13 +993,14 @@ export default function App() {
   };
 
   const showStickySummary = activeTab === 'brew' && (isFocusMode || hasScrolledPastRecipe);
+  const showFloatingActiveTimer = activeTab !== 'brew' && (timerBanner.isRunning || timerBanner.hasElapsed);
 
   return (
     <div className="min-h-screen bg-bg text-ink transition-colors duration-150 flex flex-col">
-      {/* Top Bar — Clean 3-Zone Contract: Wordmark, Unified Nav Tabs (Journal · Brew · + Log), Top-Right Settings Icon */}
+      {/* Top Bar — Clean 3-Zone Contract: Wordmark, Unified Nav Tabs, Top-Right Log CTA + Settings */}
       <header className="border-b border-line bg-surface">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
-          {/* Zone 1: Brand Wordmark ("Yield.") with app favicon on the left */}
+          {/* Zone 1: Brand Wordmark ("Yield.") */}
           <button
             type="button"
             onClick={() => navigateToTab('brew')}
@@ -873,7 +1049,7 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Zone 3: Top-Right Raised Accent Log CTA + Settings Gear Icon (Desktop & Mobile) */}
+          {/* Zone 3: Top-Right Raised Accent Log CTA + Settings Gear Icon */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -910,7 +1086,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Conditional Sticky Summary Bar — Hidden at scrollY === 0, Revealed After Section 03 or in Focus Mode */}
+      {/* Conditional Sticky Summary Bar — Direct Ref Progress Bar (Zero Root Re-renders) */}
       {activeTab === 'brew' && (
         <div
           aria-hidden={!showStickySummary}
@@ -953,28 +1129,30 @@ export default function App() {
             </button>
           </div>
 
-          {/* Subtle Brew Timer Progress Bar */}
+          {/* Subtle Brew Timer Progress Bar updated imperatively via refs */}
           <div
+            ref={stickyProgressWrapRef}
             role="progressbar"
             aria-label="Brew progress"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round(brewProgress * 100)}
-            className={`absolute bottom-0 inset-x-0 h-[2px] bg-line/35 pointer-events-none transition-opacity duration-200 ${
-              brewProgress > 0 ? 'opacity-100' : 'opacity-0'
-            }`}
+            aria-valuenow={0}
+            style={{ opacity: 0 }}
+            className="absolute bottom-0 inset-x-0 h-[2px] bg-line/35 pointer-events-none transition-opacity duration-200"
           >
             <div
+              ref={stickyProgressFillRef}
               className="h-full bg-accent origin-left rtl:origin-right transition-transform duration-150 ease-linear"
-              style={{ transform: `scaleX(${brewProgress})` }}
+              style={{ transform: 'scaleX(0)' }}
             />
           </div>
         </div>
       )}
 
       {/* Main Content Workspace */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-24 md:py-8">
-        {activeTab === 'settings' ? (
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 md:py-8">
+        {/* Settings View */}
+        {activeTab === 'settings' && (
           <SettingsPage
             lang={lang}
             theme={theme}
@@ -991,75 +1169,10 @@ export default function App() {
             onChangeLang={handleChangeLang}
             onTogglePinMethod={handleTogglePinMethod}
           />
-        ) : activeTab === 'brew' ? (
-          <>
-            <h1 className="sr-only">
-              {t.appName} — {t.navBrew}
-            </h1>
-            <div
-              className={`transition-all duration-300 ease-out ${
-                isFocusMode
-                  ? 'max-w-3xl mx-auto'
-                  : 'grid grid-cols-1 lg:grid-cols-12 gap-10 items-start'
-              }`}
-            >
-              {/* Left (Desktop) / Below Timer (Mobile): Coffee Bean (01), Pinned Methods (02), Recipe (03), Grind (04), Dose & Parameters (05) */}
-              {!isFocusMode && (
-                <div className="order-2 lg:order-1 lg:col-span-5">
-                  <BrewConfigurator
-                    lang={lang}
-                    unitSystem={unitSystem}
-                    pinnedMethods={pinnedMethods}
-                    config={config}
-                    beans={activeBeans}
-                    activeRecipe={activeRecipe}
-                    totalWaterGrams={totalWaterGrams}
-                    totalDurationSec={totalDurationSec}
-                    recipeSectionRef={recipeSectionRef}
-                    onSelectMethod={handleSelectMethod}
-                    onTogglePinMethod={handleTogglePinMethod}
-                    onSelectBean={handleSelectBean}
-                    onOpenAddBean={() => openAddBeanModal('brew')}
-                    onArchiveBean={handleArchiveBean}
-                    onSelectRecipe={handleSelectRecipe}
-                    onSelectGrind={handleSelectGrind}
-                    onChangeClicks={handleChangeClicks}
-                    onChangeDose={handleChangeDose}
-                    onChangeRatio={handleChangeRatio}
-                    onChangeTemp={handleChangeTemp}
-                    onChangeTargetTime={handleChangeTargetTime}
-                  />
-                </div>
-              )}
+        )}
 
-              {/* Top (Mobile) / Right (Desktop) / Focused Center: Active Brew Timer + Step-by-Step Recipe */}
-              <div
-                className={
-                  isFocusMode
-                    ? 'w-full'
-                    : 'order-1 lg:order-2 lg:col-span-7 lg:sticky lg:top-16'
-                }
-              >
-                <StepTimerList
-                  lang={lang}
-                  unitSystem={unitSystem}
-                  recipe={activeRecipe}
-                  activeBean={activeBean}
-                  steps={steps}
-                  totalWaterGrams={totalWaterGrams}
-                  totalDurationSec={totalDurationSec}
-                  waterTempC={config.waterTempC}
-                  configKey={`${config.methodId}:${config.recipeId}`}
-                  isFocusMode={isFocusMode}
-                  onBrewStart={handleEnterFocusMode}
-                  onProgressChange={setBrewProgress}
-                  onElapsedChange={handleElapsedChange}
-                  onLogBrew={(elapsed) => handleOpenLogModal(elapsed)}
-                />
-              </div>
-            </div>
-          </>
-        ) : (
+        {/* Journal View */}
+        {activeTab === 'journal' && (
           <BrewJournal
             lang={lang}
             unitSystem={unitSystem}
@@ -1083,7 +1196,180 @@ export default function App() {
             onStartBrewing={() => navigateToTab('brew')}
           />
         )}
+
+        {/* Brew Workspace — Kept Mounted Across Tab Switches So Active Timers Never Reset */}
+        <div className={activeTab === 'brew' ? 'block' : 'hidden'} aria-hidden={activeTab !== 'brew'}>
+          <h1 className="sr-only">
+            {t.appName} — {t.navBrew}
+          </h1>
+
+          {/* Mobile-Only Setup / Timer Segmented Switch (Solves Inverted Scroll & Thumb Reach) */}
+          <div className="lg:hidden mb-5">
+            <div
+              role="tablist"
+              aria-label={t.navBrew}
+              className="grid grid-cols-2 p-1 rounded-xl border border-line bg-surface-muted"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileBrewPane === 'setup'}
+                onClick={() => {
+                  setIsFocusMode(false);
+                  setMobileBrewPane('setup');
+                }}
+                className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  mobileBrewPane === 'setup'
+                    ? 'bg-surface text-ink shadow-sm border border-line'
+                    : 'text-ink-muted hover:text-ink border border-transparent'
+                }`}
+              >
+                {t.mobileTabSetup}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileBrewPane === 'timer'}
+                onClick={() => setMobileBrewPane('timer')}
+                className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap inline-flex items-center justify-center gap-2 cursor-pointer ${
+                  mobileBrewPane === 'timer'
+                    ? 'bg-surface text-ink shadow-sm border border-line'
+                    : 'text-ink-muted hover:text-ink border border-transparent'
+                }`}
+              >
+                <span>{t.mobileTabTimer}</span>
+                {timerBanner.hasElapsed && (
+                  <span dir="ltr" className="font-mono text-[11px] tabular-nums text-accent">
+                    {formatSeconds(timerBanner.totalElapsedSec)}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={`transition-all duration-300 ease-out ${
+              isFocusMode
+                ? 'max-w-3xl mx-auto'
+                : 'grid grid-cols-1 lg:grid-cols-12 gap-10 items-start'
+            }`}
+          >
+            {/* Setup Column (Left on Desktop, Setup Pane on Mobile) */}
+            {!isFocusMode && (
+              <div
+                ref={setupSectionRef}
+                className={`lg:col-span-5 ${
+                  mobileBrewPane === 'setup' ? 'block' : 'hidden lg:block'
+                }`}
+              >
+                <BrewConfigurator
+                  lang={lang}
+                  unitSystem={unitSystem}
+                  pinnedMethods={pinnedMethods}
+                  config={config}
+                  beans={activeBeans}
+                  activeRecipe={activeRecipe}
+                  lastBeanLog={lastBeanLog}
+                  totalWaterGrams={totalWaterGrams}
+                  totalDurationSec={totalDurationSec}
+                  recipeSectionRef={recipeSectionRef}
+                  onSelectMethod={handleSelectMethod}
+                  onTogglePinMethod={handleTogglePinMethod}
+                  onSelectBean={handleSelectBean}
+                  onLoadLastBeanLog={handleLoadSetup}
+                  onOpenAddBean={() => openAddBeanModal('brew')}
+                  onArchiveBean={handleArchiveBean}
+                  onSelectRecipe={handleSelectRecipe}
+                  onSelectGrind={handleSelectGrind}
+                  onChangeClicks={handleChangeClicks}
+                  onChangeDose={handleChangeDose}
+                  onChangeRatio={handleChangeRatio}
+                  onChangeTemp={handleChangeTemp}
+                  onChangeTargetTime={handleChangeTargetTime}
+                />
+
+                {/* Mobile Bottom Setup-to-Timer CTA */}
+                <div className="lg:hidden mt-6 pt-4 border-t border-line">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileBrewPane('timer');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-accent text-accent-ink text-sm font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+                  >
+                    <Timer className="w-4 h-4" />
+                    <span>{t.mobileTabTimer}</span>
+                    <ArrowRight className="w-4 h-4 rtl:-scale-x-100" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Timer Column (Right on Desktop, Timer Pane on Mobile, Center in Focus Mode) */}
+            <div
+              className={
+                isFocusMode
+                  ? 'w-full'
+                  : `lg:col-span-7 lg:sticky lg:top-16 ${
+                      mobileBrewPane === 'timer' ? 'block' : 'hidden lg:block'
+                    }`
+              }
+            >
+              <StepTimerList
+                lang={lang}
+                unitSystem={unitSystem}
+                recipe={activeRecipe}
+                activeBean={activeBean}
+                steps={steps}
+                totalWaterGrams={totalWaterGrams}
+                totalDurationSec={totalDurationSec}
+                waterTempC={config.waterTempC}
+                configKey={`${config.methodId}:${config.recipeId}`}
+                isFocusMode={isFocusMode}
+                onBrewStart={handleEnterFocusMode}
+                onProgressTick={handleProgressTick}
+                onTimerBannerChange={setTimerBanner}
+                onElapsedChange={handleElapsedChange}
+                onLogBrew={(elapsed) => handleOpenLogModal(elapsed)}
+              />
+            </div>
+          </div>
+        </div>
       </main>
+
+      {/* Floating Active Brew Bar When Viewing Journal or Settings Mid-Brew */}
+      {showFloatingActiveTimer && (
+        <div className="fixed bottom-20 md:bottom-6 inset-x-4 md:inset-x-auto md:start-6 z-40">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileBrewPane('timer');
+              navigateToTab('brew');
+            }}
+            className="w-full md:w-auto min-h-[48px] px-4 py-2.5 rounded-2xl bg-deck text-deck-ink border border-deck-line shadow-lg flex items-center justify-between gap-4 hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {timerBanner.isRunning && (
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full bg-deck-cta animate-pulse shrink-0"
+                />
+              )}
+              <span dir="ltr" className="font-mono text-sm font-bold tabular-nums shrink-0">
+                {formatSeconds(timerBanner.totalElapsedSec)}
+              </span>
+              <span className="text-xs text-deck-muted truncate max-w-[180px]">
+                {timerBanner.activeStepTitle}
+              </span>
+            </div>
+            <span className="text-xs font-semibold text-deck-ink whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+              <span>{t.returnToBrew}</span>
+              <ArrowRight className="w-3.5 h-3.5 rtl:-scale-x-100" />
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Mobile Fixed Bottom Navigation Bar — Clean 2-Tab Navigation (Journal · Brew) */}
       <nav
@@ -1150,7 +1436,9 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 end-4 sm:end-6 z-50 px-4 py-3 rounded-xl bg-deck text-deck-ink border border-deck-line text-xs font-medium shadow-lg flex items-center gap-3"
+          className={`fixed ${
+            showFloatingActiveTimer ? 'bottom-36 md:bottom-6' : 'bottom-20 md:bottom-6'
+          } end-4 sm:end-6 z-50 px-4 py-3 rounded-xl bg-deck text-deck-ink border border-deck-line text-xs font-medium shadow-lg flex items-center gap-3`}
         >
           <span>{toastMessage}</span>
           {activeTab === 'brew' && toastShowView && (

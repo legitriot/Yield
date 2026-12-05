@@ -1,4 +1,4 @@
-import { AlertCircle, Plus, X } from 'lucide-react';
+import { AlertCircle, Minus, Plus, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { getMethodById } from '../data/recipes';
 import { TRANSLATIONS, getRecipeLocalized } from '../i18n/translations';
@@ -106,6 +106,22 @@ export function LogBrewModal({
         ? t.actualYieldLabel
         : t.actualWaterLabel;
 
+  // Live recalculated ratio based on edited Actual Yield
+  const parsedDraftYield = parseFloat(normalizeNumericText(actualYield));
+  const liveRatio =
+    !Number.isNaN(parsedDraftYield) && parsedDraftYield > 0 && config.doseGrams > 0
+      ? Number((unitValueToGrams(parsedDraftYield, unitSystem) / config.doseGrams).toFixed(2))
+      : config.ratio;
+
+  const timeNudgeStep = config.methodId === 'espresso' ? 1 : 5;
+  const nudgeActualTime = (deltaSec: number) => {
+    const parsed = parseTimeInput(normalizeNumericText(actualTimeText));
+    const base = parsed !== null && parsed > 0 ? parsed : capturedTimeSec;
+    const next = Math.min(3600, Math.max(1, base + deltaSec));
+    setActualTimeText(formatSeconds(next));
+    if (error) setError(null);
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const parsedTime = parseTimeInput(normalizeNumericText(actualTimeText));
@@ -138,7 +154,7 @@ export function LogBrewModal({
       coffeeName: resolvedCoffeeName,
       doseGrams: config.doseGrams,
       yieldGrams: Math.round(yieldInGrams * 10) / 10,
-      ratio: Number((yieldInGrams / config.doseGrams).toFixed(1)),
+      ratio: Number((yieldInGrams / config.doseGrams).toFixed(2)),
       waterTempC: config.waterTempC,
       grindLevel: config.grindLevel,
       grinderClicks: config.grinderClicks,
@@ -242,8 +258,8 @@ export function LogBrewModal({
             )}
           </div>
 
-          {/* Actual Yield + Actual Time */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Actual Yield + Actual Time with Thumb-Friendly Time Steppers */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="actual-yield" className="block text-xs font-medium text-ink mb-1.5">
                 {yieldFieldLabel}
@@ -270,23 +286,40 @@ export function LogBrewModal({
               <label htmlFor="actual-time" className="block text-xs font-medium text-ink mb-1.5">
                 {t.brewTimeField}
               </label>
-              <input
-                id="actual-time"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                value={actualTimeText}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'log-form-error' : undefined}
-                onChange={(e) => {
-                  const normalized = normalizeNumericText(e.target.value);
-                  if (!/^[\d:]*$/.test(normalized)) return;
-                  setActualTimeText(normalized);
-                  if (error) setError(null);
-                }}
-                placeholder="02:55"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-line-strong bg-surface font-mono text-sm tabular-nums text-ink focus:border-accent focus:outline-none"
-              />
+              <div className="flex items-center gap-1" dir="ltr">
+                <button
+                  type="button"
+                  onClick={() => nudgeActualTime(-timeNudgeStep)}
+                  aria-label={t.aria.decreaseTime}
+                  className="w-11 h-11 rounded-xl border border-line-strong bg-surface flex items-center justify-center text-ink hover:border-accent hover:text-accent active:scale-95 transition-all shrink-0 cursor-pointer"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <input
+                  id="actual-time"
+                  type="text"
+                  inputMode="text"
+                  value={actualTimeText}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'log-form-error' : undefined}
+                  onChange={(e) => {
+                    const normalized = normalizeNumericText(e.target.value);
+                    if (!/^[\d:]*$/.test(normalized)) return;
+                    setActualTimeText(normalized);
+                    if (error) setError(null);
+                  }}
+                  placeholder="02:55"
+                  className="w-full min-w-0 min-h-[44px] px-2 py-2.5 rounded-xl border border-line-strong bg-surface font-mono text-sm text-center tabular-nums text-ink focus:border-accent focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => nudgeActualTime(timeNudgeStep)}
+                  aria-label={t.aria.increaseTime}
+                  className="w-11 h-11 rounded-xl border border-line-strong bg-surface flex items-center justify-center text-ink hover:border-accent hover:text-accent active:scale-95 transition-all shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -375,11 +408,15 @@ export function LogBrewModal({
             />
           </div>
 
-          {/* Summary confirmation line */}
+          {/* Live Summary Confirmation Line */}
           <div className="text-xs text-ink-muted tabular-nums pt-1">
             {t.recordedRatio}:{' '}
+            <span dir="ltr" className="font-mono font-semibold text-ink inline-block">
+              {formatRatio(liveRatio)}
+            </span>{' '}
+            ·{' '}
             <span dir="ltr" className="font-mono inline-block">
-              {formatRatio(config.ratio)} · {formatTemp(config.waterTempC, unitSystem)}
+              {formatTemp(config.waterTempC, unitSystem)}
             </span>
           </div>
 

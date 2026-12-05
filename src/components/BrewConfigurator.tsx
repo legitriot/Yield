@@ -1,4 +1,4 @@
-import { Archive, Check, Minus, Pin, Plus } from 'lucide-react';
+import { Archive, ArrowUpRight, Check, History, Minus, Pin, Plus } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
 import {
   BREW_METHODS,
@@ -11,6 +11,7 @@ import {
 import { TRANSLATIONS, getRecipeLocalized } from '../i18n/translations';
 import {
   BrewConfig,
+  BrewLogEntry,
   BrewMethodId,
   BrewRecipe,
   CoffeeBean,
@@ -25,9 +26,11 @@ import {
   formatSeconds,
   formatTemp,
   formatWeight,
+  getDaysOffRoast,
   gramsToUnitValue,
   normalizeNumericText,
   parseTimeInput,
+  stepTempByUnit,
   unitValueToGrams,
 } from '../utils/format';
 import { MethodIcon } from './MethodIcon';
@@ -39,12 +42,14 @@ interface BrewConfiguratorProps {
   config: BrewConfig;
   beans: CoffeeBean[];
   activeRecipe: BrewRecipe;
+  lastBeanLog?: BrewLogEntry;
   totalWaterGrams: number;
   totalDurationSec: number;
   recipeSectionRef?: RefObject<HTMLElement | null>;
   onSelectMethod: (methodId: BrewMethodId) => void;
   onTogglePinMethod: (methodId: BrewMethodId) => void;
   onSelectBean: (beanId: string) => void;
+  onLoadLastBeanLog?: (entry: BrewLogEntry) => void;
   onOpenAddBean: () => void;
   onArchiveBean: (beanId: string) => void;
   onSelectRecipe: (recipeId: string) => void;
@@ -69,12 +74,14 @@ export function BrewConfigurator({
   config,
   beans,
   activeRecipe,
+  lastBeanLog,
   totalWaterGrams,
   totalDurationSec,
   recipeSectionRef,
   onSelectMethod,
   onTogglePinMethod,
   onSelectBean,
+  onLoadLastBeanLog,
   onOpenAddBean,
   onArchiveBean,
   onSelectRecipe,
@@ -86,11 +93,11 @@ export function BrewConfigurator({
   onChangeTargetTime,
 }: BrewConfiguratorProps) {
   const t = TRANSLATIONS[lang];
-  const [isEditingPins, setIsEditingPins] = useState(false);
+  const [isShowingAllMethods, setIsShowingAllMethods] = useState(false);
 
   const doseDisplayValue = gramsToUnitValue(config.doseGrams, unitSystem);
   const doseUnitSuffix = unitSystem === 'imperial' ? 'oz' : 'g';
-  const doseButtonStepGrams = Math.min(activeRecipe.doseStep, 0.5);
+  const doseButtonStepGrams = activeRecipe.doseStep;
 
   const [doseText, setDoseText] = useState<string>(String(doseDisplayValue));
   const [isDoseFocused, setIsDoseFocused] = useState(false);
@@ -149,7 +156,9 @@ export function BrewConfigurator({
   const maxTargetTimeSec = 3600;
   const timeStepSec = config.methodId === 'espresso' ? 1 : 5;
 
-  const isTempCustomized = Math.round(config.waterTempC) !== Math.round(activeRecipe.waterTempC);
+  const isTempCustomized =
+    celsiusToDisplayTemp(config.waterTempC, unitSystem) !==
+    celsiusToDisplayTemp(activeRecipe.waterTempC, unitSystem);
   const isTimeCustomized = Math.round(config.targetTimeSec) !== Math.round(defaultRecipeDurationSec);
 
   const commitDoseDraft = (raw: string) => {
@@ -164,8 +173,8 @@ export function BrewConfigurator({
     }
   };
 
-  const stepTemp = (deltaC: number) => {
-    const nextCelsius = Math.min(100, Math.max(0, Math.round(config.waterTempC) + deltaC));
+  const stepTemp = (deltaUnit: number) => {
+    const nextCelsius = stepTempByUnit(config.waterTempC, deltaUnit, unitSystem);
     onChangeTemp(nextCelsius);
   };
 
@@ -224,10 +233,12 @@ export function BrewConfigurator({
           >
             {beans.map((bean) => {
               const isSelected = bean.id === config.beanId;
+              const daysOffRoast = getDaysOffRoast(bean.roastDate);
               const metaParts = [
                 bean.roaster || bean.origin,
                 t.processNames[bean.process],
                 t.roastNames[bean.roast],
+                daysOffRoast !== null ? t.daysOffRoastShort(daysOffRoast) : null,
               ].filter(Boolean);
 
               return (
@@ -265,9 +276,36 @@ export function BrewConfigurator({
             })}
           </div>
         )}
+
+        {/* Inline "Last brew with this bean" 1-tap dial-in recall */}
+        {lastBeanLog && onLoadLastBeanLog && (
+          <div className="mt-2.5 flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-surface-muted border border-line">
+            <div className="flex items-start gap-2 min-w-0">
+              <History className="w-3.5 h-3.5 text-ink-muted shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0 text-xs">
+                <div className="font-medium text-ink truncate">
+                  {t.lastBrewLabel} · {t.methodNames[lastBeanLog.methodId].shortName} ·{' '}
+                  {t.balanceShort[lastBeanLog.balance]}
+                </div>
+                <div dir="ltr" className="font-mono text-[11px] text-ink-muted tabular-nums truncate mt-0.5">
+                  {formatWeight(lastBeanLog.doseGrams, unitSystem)} · {formatRatio(lastBeanLog.ratio)} ·{' '}
+                  {lastBeanLog.grinderClicks} {t.clicksShort} · {formatSeconds(lastBeanLog.actualTimeSec)}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onLoadLastBeanLog(lastBeanLog)}
+              className="min-h-[36px] px-3 rounded-lg border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>{t.repeatShort}</span>
+              <ArrowUpRight className="w-3 h-3 rtl:-scale-x-100" />
+            </button>
+          </div>
+        )}
       </section>
 
-      {/* 02. Method Selection (Pinned 3 Favorites Streamlined View + Inline Pin Customizer) */}
+      {/* 02. Method Selection (Pinned 3 Favorites + Non-Destructive Quick Selector for All 9 Brewers) */}
       <section aria-labelledby="section-method" className="pt-6 border-t border-line">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="min-w-0">
@@ -275,20 +313,20 @@ export function BrewConfigurator({
               {t.sectionMethod}
             </h2>
             <p className="text-xs text-ink-muted truncate mt-0.5">
-              {isEditingPins ? t.pinHelper : t.methodNames[config.methodId].category}
+              {isShowingAllMethods ? t.quickSelectMethodHint : t.methodNames[config.methodId].category}
             </p>
           </div>
 
           <button
             type="button"
-            onClick={() => setIsEditingPins((prev) => !prev)}
+            onClick={() => setIsShowingAllMethods((prev) => !prev)}
             className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-              isEditingPins
+              isShowingAllMethods
                 ? 'bg-accent text-accent-ink border-accent hover:opacity-90'
                 : 'bg-surface text-ink-muted border-line hover:border-line-strong hover:text-ink'
             }`}
           >
-            {isEditingPins ? (
+            {isShowingAllMethods ? (
               <>
                 <Check className="w-3.5 h-3.5" />
                 <span>{t.donePinning}</span>
@@ -302,7 +340,7 @@ export function BrewConfigurator({
           </button>
         </div>
 
-        {isEditingPins ? (
+        {isShowingAllMethods ? (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="text-ink-muted">
@@ -315,33 +353,54 @@ export function BrewConfigurator({
 
             <div className="grid grid-cols-3 gap-2">
               {BREW_METHODS.map((method) => {
+                const isSelected = method.id === config.methodId;
                 const isPinned = pinnedMethods.includes(method.id);
-                const isDisabled =
+                const isPinDisabled =
                   (!isPinned && isAtPinLimit) || (isPinned && pinnedMethods.length <= 1);
                 return (
-                  <button
+                  <div
                     key={method.id}
-                    type="button"
-                    onClick={() => onTogglePinMethod(method.id)}
-                    disabled={isDisabled}
-                    aria-pressed={isPinned}
-                    className={`group flex flex-col items-start justify-between gap-2.5 min-h-[76px] p-3.5 rounded-xl text-start transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                      isPinned ? SELECTED_CONFIG_SURFACE : UNSELECTED_CONFIG_SURFACE
+                    className={`relative rounded-xl transition-all duration-200 ease-out ${
+                      isSelected ? SELECTED_CONFIG_SURFACE : UNSELECTED_CONFIG_SURFACE
                     }`}
                   >
-                    <div className="w-full flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectMethod(method.id);
+                        setIsShowingAllMethods(false);
+                      }}
+                      aria-pressed={isSelected}
+                      className="w-full h-full flex flex-col items-start justify-between gap-2.5 min-h-[76px] p-3.5 text-start cursor-pointer"
+                    >
                       <MethodIcon
                         methodId={method.id}
-                        className={`w-5 h-5 ${isPinned ? 'text-accent' : 'text-ink-muted'}`}
+                        className={`w-5 h-5 ${isSelected ? 'text-accent' : 'text-ink-muted'}`}
                       />
-                      {isPinned && (
-                        <Pin className="w-3.5 h-3.5 text-accent fill-current shrink-0" />
-                      )}
-                    </div>
-                    <span className="text-xs font-semibold leading-none whitespace-nowrap truncate w-full">
-                      {t.methodNames[method.id].shortName}
-                    </span>
-                  </button>
+                      <span className="text-xs font-semibold leading-none whitespace-nowrap truncate w-full">
+                        {t.methodNames[method.id].shortName}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePinMethod(method.id);
+                      }}
+                      disabled={isPinDisabled}
+                      aria-pressed={isPinned}
+                      aria-label={`${isPinned ? 'Unpin' : 'Pin'} ${t.methodNames[method.id].name}`}
+                      title={isPinned ? t.pinnedCount(pinnedMethods.length) : t.pinMethods}
+                      className={`absolute top-1 end-1 w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                        isPinned
+                          ? 'text-accent'
+                          : 'text-ink-muted hover:text-ink hover:bg-surface-muted'
+                      }`}
+                    >
+                      <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -492,7 +551,7 @@ export function BrewConfigurator({
         <p className="mt-1.5 text-[11px] text-ink-muted">{t.recommendedGrindLegend}</p>
 
         {/* Fine Grinder Setting Stepper */}
-        <div className="mt-2.5 flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line-strong/20">
+        <div className="mt-2.5 flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line">
           <div className="min-w-0">
             <div className="text-xs font-medium text-ink">{t.grinderSetting}</div>
             <div className="text-xs text-ink-muted truncate">{grindNote}</div>
@@ -501,7 +560,7 @@ export function BrewConfigurator({
           <div className="flex items-center gap-1 shrink-0" dir="ltr">
             <button
               type="button"
-              onClick={() => onChangeClicks(Math.max(1, config.grinderClicks - 1))}
+              onClick={() => onChangeClicks(Math.max(0, config.grinderClicks - 1))}
               aria-label={t.aria.decreaseClicks}
               className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
             >
@@ -518,7 +577,7 @@ export function BrewConfigurator({
             </div>
             <button
               type="button"
-              onClick={() => onChangeClicks(Math.min(60, config.grinderClicks + 1))}
+              onClick={() => onChangeClicks(Math.min(120, config.grinderClicks + 1))}
               aria-label={t.aria.increaseClicks}
               className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
             >
@@ -537,7 +596,7 @@ export function BrewConfigurator({
           <span className="text-xs text-ink-muted">{t.autoScalesNote}</span>
         </div>
 
-        {/* Main Dose Control (Decimal-Friendly Input + 0.5g Stepper) */}
+        {/* Main Dose Control (Decimal-Friendly Input + Recipe-Appropriate Stepper) */}
         <div
           dir="ltr"
           className="flex items-center justify-between gap-3 p-3 rounded-xl border border-line bg-surface"
@@ -636,14 +695,14 @@ export function BrewConfigurator({
         </div>
 
         {/* Touch-Friendly Ratio Stepper */}
-        <div className="mt-3 flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line-strong/20">
+        <div className="mt-3 flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line">
           <div className="text-xs font-medium text-ink min-w-0 truncate">{t.ratioLabel}</div>
 
           <div className="flex items-center gap-1 shrink-0" dir="ltr">
             <button
               type="button"
               onClick={() =>
-                onChangeRatio(Math.max(minRatio, Number((config.ratio - ratioStep).toFixed(1))))
+                onChangeRatio(Math.max(minRatio, Number((config.ratio - ratioStep).toFixed(2))))
               }
               aria-label={t.aria.decreaseRatio}
               className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
@@ -656,7 +715,7 @@ export function BrewConfigurator({
             <button
               type="button"
               onClick={() =>
-                onChangeRatio(Math.min(maxRatio, Number((config.ratio + ratioStep).toFixed(1))))
+                onChangeRatio(Math.min(maxRatio, Number((config.ratio + ratioStep).toFixed(2))))
               }
               aria-label={t.aria.increaseRatio}
               className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
@@ -666,8 +725,8 @@ export function BrewConfigurator({
           </div>
         </div>
 
-        {/* Editable Water Temperature Stepper */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line-strong/20">
+        {/* Editable Water Temperature Stepper — Clean ±1°F / ±1°C Stepping */}
+        <div className="mt-2.5 flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line">
           <div className="min-w-0">
             <div className="text-xs font-medium text-ink truncate">{t.waterTempLabel}</div>
             {isTempCustomized && (
@@ -736,8 +795,8 @@ export function BrewConfigurator({
           </div>
         </div>
 
-        {/* Editable Target Brew Time Stepper */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line-strong/20">
+        {/* Editable Target Brew Time Stepper (Colon-Friendly Text Input + ±Step) */}
+        <div className="mt-2.5 flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line">
           <div className="min-w-0">
             <div className="text-xs font-medium text-ink truncate">{t.targetTimeLabel}</div>
             {isTimeCustomized && (
@@ -765,7 +824,7 @@ export function BrewConfigurator({
             </button>
             <input
               type="text"
-              inputMode="numeric"
+              inputMode="text"
               aria-label={t.targetTimeLabel}
               value={timeText}
               onFocus={() => setIsTimeFocused(true)}
@@ -803,7 +862,7 @@ export function BrewConfigurator({
           </div>
         </div>
 
-        {/* Streamlined Computed Output Strip (No Redundant Temp/Time Duplication) */}
+        {/* Streamlined Computed Output Strip */}
         <div className="mt-4 pt-4 border-t border-line flex items-baseline justify-between gap-3">
           <span className="text-xs font-medium text-ink-muted">
             {activeRecipe.yieldLabel === 'Yield'

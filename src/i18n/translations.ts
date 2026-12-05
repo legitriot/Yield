@@ -219,6 +219,31 @@ export interface Translations {
   noActiveBeansHint: string;
   toastBeanArchived: (name: string) => string;
   toastBeanRestored: (name: string) => string;
+  // Bar-Flow, Timer States, Overtime, Roast Date & Dial-In Comparison
+  timerStateReady: string;
+  timerStateRunning: string;
+  timerStatePaused: string;
+  timerStateOvertime: string;
+  timerStateComplete: string;
+  overtimeDrawdownSuffix: string;
+  overtimeHint: string;
+  stopAndLog: string;
+  nextStepShort: string;
+  pauseToJumpHint: string;
+  daysOffRoastShort: (days: number) => string;
+  lastBrewLabel: string;
+  repeatShort: string;
+  quickSelectMethodHint: string;
+  roastDateLabel: string;
+  brewLogsTab: (count: number) => string;
+  beansShelfTab: (count: number) => string;
+  filterByBeanLabel: string;
+  allBeans: string;
+  vsPrevBrew: string;
+  mobileTabSetup: string;
+  mobileTabTimer: string;
+  returnToBrew: string;
+  guestMigratedToast: (count: number) => string;
   aria: {
     primaryNav: string;
     mobileNav: string;
@@ -494,6 +519,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       'All coffee beans are archived. Restore a bag from Archived or add a new bean.',
     toastBeanArchived: (name) => `${name} archived`,
     toastBeanRestored: (name) => `${name} restored to shelf`,
+    timerStateReady: 'Ready',
+    timerStateRunning: 'Brewing',
+    timerStatePaused: 'Paused',
+    timerStateOvertime: 'Overtime',
+    timerStateComplete: 'Complete',
+    overtimeDrawdownSuffix: 'drawdown',
+    overtimeHint: 'Target reached — timing actual drawdown until you tap Stop & Log.',
+    stopAndLog: 'Stop & Log',
+    nextStepShort: 'Next',
+    pauseToJumpHint: 'Pause timer to jump between steps',
+    daysOffRoastShort: (days) => (days === 0 ? 'Roasted today' : `${days}d off roast`),
+    lastBrewLabel: 'Last brew',
+    repeatShort: 'Repeat',
+    quickSelectMethodHint: 'Tap any brewer to use now, or pin up to 3 favorites',
+    roastDateLabel: 'Roast Date (optional)',
+    brewLogsTab: (count) => `Brew Logs (${count})`,
+    beansShelfTab: (count) => `Coffee Shelf (${count})`,
+    filterByBeanLabel: 'Filter logs by coffee bean',
+    allBeans: 'All Coffees',
+    vsPrevBrew: 'vs prev',
+    mobileTabSetup: 'Setup',
+    mobileTabTimer: 'Brew Timer',
+    returnToBrew: 'Return to Brew',
+    guestMigratedToast: (count) =>
+      `Synced ${count} local ${count === 1 ? 'record' : 'records'} to cloud`,
     aria: {
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
@@ -765,6 +815,30 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       'همه دانه‌های قهوه بایگانی شده‌اند. یکی را از بایگانی بازیابی کنید یا دانه جدیدی اضافه کنید.',
     toastBeanArchived: (name) => `دانه ${name} بایگانی شد`,
     toastBeanRestored: (name) => `دانه ${name} به قفسه فعال بازگردانده شد`,
+    timerStateReady: 'آماده',
+    timerStateRunning: 'در حال دم‌آوری',
+    timerStatePaused: 'متوقف',
+    timerStateOvertime: 'وقت اضافه',
+    timerStateComplete: 'تکمیل شد',
+    overtimeDrawdownSuffix: 'تخلیه اضافه',
+    overtimeHint: 'زمان هدف تمام شد — ادامه ثبت زمان واقعی تخلیه تا لمس «پایان و ثبت».',
+    stopAndLog: 'پایان و ثبت',
+    nextStepShort: 'بعدی',
+    pauseToJumpHint: 'برای پرش بین مراحل ابتدا تایمر را متوقف کنید',
+    daysOffRoastShort: (days) => (days === 0 ? 'رُست امروز' : `${days} روز از رُست`),
+    lastBrewLabel: 'آخرین دم‌آوری',
+    repeatShort: 'تکرار',
+    quickSelectMethodHint: 'برای استفاده فوری هر ابزار را بزنید یا تا ۳ مورد را پین کنید',
+    roastDateLabel: 'تاریخ رُست (اختیاری)',
+    brewLogsTab: (count) => `ثبت‌ها (${count})`,
+    beansShelfTab: (count) => `قفسه دانه‌ها (${count})`,
+    filterByBeanLabel: 'فیلتر بر اساس دانه قهوه',
+    allBeans: 'همه قهوه‌ها',
+    vsPrevBrew: 'نسبت به قبل',
+    mobileTabSetup: 'تنظیمات دم',
+    mobileTabTimer: 'تایمر دم‌آوری',
+    returnToBrew: 'بازگشت به تایمر',
+    guestMigratedToast: (count) => `${count} رکورد محلی به فضای ابری منتقل شد`,
     aria: {
       primaryNav: 'ناوبری اصلی',
       mobileNav: 'ناوبری موبایل',

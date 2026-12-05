@@ -53,9 +53,33 @@ export function celsiusToDisplayTemp(tempC: number, unitSystem: UnitSystem = 'me
 
 export function displayTempToCelsius(value: number, unitSystem: UnitSystem = 'metric'): number {
   if (unitSystem === 'imperial') {
-    return Math.round(((value - 32) * 5) / 9);
+    return Number((((value - 32) * 5) / 9).toFixed(2));
   }
   return Math.round(value);
+}
+
+export function stepTempByUnit(
+  currentTempC: number,
+  deltaUnit: number,
+  unitSystem: UnitSystem = 'metric'
+): number {
+  if (unitSystem === 'imperial') {
+    const currentF = celsiusToDisplayTemp(currentTempC, 'imperial');
+    const nextF = Math.min(212, Math.max(32, currentF + deltaUnit));
+    return displayTempToCelsius(nextF, 'imperial');
+  }
+  return Math.min(100, Math.max(0, Math.round(currentTempC) + deltaUnit));
+}
+
+export function getDaysOffRoast(roastDate?: string): number | null {
+  if (!roastDate || !/^\d{4}-\d{2}-\d{2}$/.test(roastDate)) return null;
+  const [y, m, d] = roastDate.split('-').map(Number);
+  const roasted = new Date(y, m - 1, d);
+  if (Number.isNaN(roasted.getTime())) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.floor((today.getTime() - roasted.getTime()) / 86400000);
+  return diffDays >= 0 ? diffDays : null;
 }
 
 export function normalizeNumericText(raw: string): string {

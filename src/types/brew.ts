@@ -34,6 +34,7 @@ export interface CoffeeBean {
   origin: string;
   process: BeanProcess;
   roast: BeanRoast;
+  roastDate?: string; // ISO YYYY-MM-DD
   tastingNotes: string;
   archived?: boolean;
 }
@@ -97,6 +98,16 @@ export interface BrewConfig {
   methodId: BrewMethodId;
   recipeId: string;
   beanId: string;
+  grindLevel: GrindLevelId;
+  grinderClicks: number;
+  doseGrams: number;
+  ratio: number;
+  waterTempC: number;
+  targetTimeSec: number;
+}
+
+export interface DialInSnapshot {
+  recipeId: string;
   grindLevel: GrindLevelId;
   grinderClicks: number;
   doseGrams: number;

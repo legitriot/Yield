@@ -13,6 +13,8 @@ import {
   initializeFirestore,
   limit,
   onSnapshot,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   query,
   serverTimestamp,
   setDoc,
@@ -40,13 +42,27 @@ function createFirestoreDb(): Firestore {
     return initializeFirestore(
       app,
       {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
         experimentalAutoDetectLongPolling: true,
         ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
-    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    try {
+      return initializeFirestore(
+        app,
+        {
+          experimentalAutoDetectLongPolling: true,
+          ignoreUndefinedProperties: true,
+        },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
   }
 }
 
@@ -197,6 +213,12 @@ function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function sanitizeRoastDate(raw?: string): string {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim().slice(0, 20);
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : '';
+}
+
 export interface UserCloudPreferences {
   lang: Language;
   theme: ThemeMode;
@@ -282,6 +304,61 @@ export async function ensureUserWorkspaceAndSeed(
       handleFirestoreError(error, OperationType.UPDATE, userPath);
     }
   }
+}
+
+/**
+ * Migrates any guest-created beans and logs stored in localStorage into the
+ * authenticated user's cloud workspace once per UID so local brews are never lost on sign-in.
+ */
+export async function migrateGuestRecordsToCloud(
+  uid: string,
+  guestBeans: CoffeeBean[],
+  guestLogs: BrewLogEntry[]
+): Promise<{ migratedBeans: number; migratedLogs: number }> {
+  const migrationMarker = `yield_guest_migrated_v1_${uid}`;
+  try {
+    if (window.localStorage.getItem(migrationMarker) === '1') {
+      return { migratedBeans: 0, migratedLogs: 0 };
+    }
+  } catch {
+    // Continue if storage check fails
+  }
+
+  const userCreatedBeans = guestBeans.filter(
+    (b) => b.id !== 'bean-el-naranjo' && b.id !== 'bean-guji-wamena'
+  );
+  const userCreatedLogs = guestLogs.filter(
+    (entry) => typeof entry.id === 'string' && entry.id.startsWith('brew-')
+  );
+
+  let migratedBeans = 0;
+  let migratedLogs = 0;
+
+  for (const bean of userCreatedBeans) {
+    const safeId = sanitizeId(bean.id, 'bean');
+    const snap = await getDoc(doc(db, 'users', uid, 'beans', safeId));
+    if (!snap.exists()) {
+      await saveBeanToCloud(uid, bean);
+      migratedBeans += 1;
+    }
+  }
+
+  for (const entry of userCreatedLogs) {
+    const safeId = sanitizeId(entry.id, 'brew');
+    const snap = await getDoc(doc(db, 'users', uid, 'logs', safeId));
+    if (!snap.exists()) {
+      await saveBrewLogToCloud(uid, entry);
+      migratedLogs += 1;
+    }
+  }
+
+  try {
+    window.localStorage.setItem(migrationMarker, '1');
+  } catch {
+    // Ignore storage errors
+  }
+
+  return { migratedBeans, migratedLogs };
 }
 
 export async function cleanupSeededCloudDefaults(uid: string): Promise<void> {
@@ -406,7 +483,7 @@ export function subscribeUserBeans(
   onError?: (err: Error) => void
 ): Unsubscribe {
   const path = `users/${uid}/beans`;
-  const q = query(collection(db, 'users', uid, 'beans'), where('ownerId', '==', uid));
+  const q = query(collection(db, 'users', uid, 'beans'), where('ownerId', '==', uid), limit(150));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -415,6 +492,7 @@ export function subscribeUserBeans(
         const d = docSnap.data();
         const tsMs =
           typeof d.createdAt?.toMillis === 'function' ? d.createdAt.toMillis() : Date.now();
+        const roastDate = sanitizeRoastDate(typeof d.roastDate === 'string' ? d.roastDate : '');
         items.push({
           sortMs: tsMs,
           bean: {
@@ -424,6 +502,7 @@ export function subscribeUserBeans(
             origin: typeof d.origin === 'string' ? d.origin : '',
             process: VALID_PROCESSES.has(d.process) ? d.process : 'washed',
             roast: VALID_ROASTS.has(d.roast) ? d.roast : 'medium',
+            roastDate: roastDate || undefined,
             tastingNotes: typeof d.tastingNotes === 'string' ? d.tastingNotes : '',
             archived: d.archived === true,
           },
@@ -448,7 +527,7 @@ export function subscribeUserLogs(
   onError?: (err: Error) => void
 ): Unsubscribe {
   const path = `users/${uid}/logs`;
-  const q = query(collection(db, 'users', uid, 'logs'), where('ownerId', '==', uid));
+  const q = query(collection(db, 'users', uid, 'logs'), where('ownerId', '==', uid), limit(250));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -535,7 +614,7 @@ export async function updateUserPreferencesInCloud(
 export async function saveBeanToCloud(uid: string, bean: CoffeeBean): Promise<void> {
   const safeId = sanitizeId(bean.id, 'bean');
   const path = `users/${uid}/beans/${safeId}`;
-  const payload = {
+  const payload: Record<string, unknown> = {
     id: safeId,
     ownerId: uid,
     name: clampString(bean.name, 120, 'Single Origin'),
@@ -543,6 +622,7 @@ export async function saveBeanToCloud(uid: string, bean: CoffeeBean): Promise<vo
     origin: clampString(bean.origin, 120),
     process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
     roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
+    roastDate: sanitizeRoastDate(bean.roastDate),
     tastingNotes: clampString(bean.tastingNotes, 240),
     archived: Boolean(bean.archived),
     createdAt: serverTimestamp(),
@@ -565,6 +645,7 @@ export async function updateBeanInCloud(uid: string, bean: CoffeeBean): Promise<
     origin: clampString(bean.origin, 120),
     process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
     roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
+    roastDate: sanitizeRoastDate(bean.roastDate),
     tastingNotes: clampString(bean.tastingNotes, 240),
     updatedAt: serverTimestamp(),
   };

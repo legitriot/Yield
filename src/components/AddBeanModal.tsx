@@ -27,6 +27,7 @@ export function AddBeanModal({
   const [name, setName] = useState('');
   const [roaster, setRoaster] = useState('');
   const [origin, setOrigin] = useState('');
+  const [roastDate, setRoastDate] = useState('');
   const [process, setProcess] = useState<BeanProcess>('washed');
   const [roast, setRoast] = useState<BeanRoast>('light');
   const [tastingNotes, setTastingNotes] = useState('');
@@ -40,6 +41,7 @@ export function AddBeanModal({
         setName(editingBean.name);
         setRoaster(editingBean.roaster);
         setOrigin(editingBean.origin);
+        setRoastDate(editingBean.roastDate ?? '');
         setProcess(editingBean.process);
         setRoast(editingBean.roast);
         setTastingNotes(editingBean.tastingNotes);
@@ -47,6 +49,7 @@ export function AddBeanModal({
         setName('');
         setRoaster('');
         setOrigin('');
+        setRoastDate('');
         setProcess('washed');
         setRoast('light');
         setTastingNotes('');
@@ -74,6 +77,7 @@ export function AddBeanModal({
       name: trimmedName,
       roaster: roaster.trim(),
       origin: origin.trim(),
+      roastDate: /^\d{4}-\d{2}-\d{2}$/.test(roastDate) ? roastDate : undefined,
       process,
       roast,
       tastingNotes: tastingNotes.trim(),
@@ -173,7 +177,25 @@ export function AddBeanModal({
             </div>
           </div>
 
-          {/* Process selector — 2x2 on narrow mobile (prevents Farsi 18px clipping), 4-col on sm+ */}
+          {/* Roast Date (Days Off Roast Tracking) */}
+          <div>
+            <label
+              htmlFor="new-bean-roast-date"
+              className="block text-xs font-medium text-ink mb-1.5"
+            >
+              {t.roastDateLabel}
+            </label>
+            <input
+              id="new-bean-roast-date"
+              type="date"
+              dir="ltr"
+              value={roastDate}
+              onChange={(e) => setRoastDate(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-line-strong bg-surface font-mono text-sm text-ink focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          {/* Process selector — 2x2 on narrow mobile, 4-col on sm+ */}
           <div>
             <span id="bean-process-label" className="block text-xs font-medium text-ink mb-1.5">
               {t.processLabel}

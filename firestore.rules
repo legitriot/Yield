@@ -163,6 +163,7 @@ service cloud.firestore {
           'origin',
           'process',
           'roast',
+          'roastDate',
           'tastingNotes',
           'archived',
           'createdAt',
@@ -184,6 +185,11 @@ service cloud.firestore {
         && data.origin.size() <= 120
         && isValidBeanProcess(data.process)
         && isValidBeanRoast(data.roast)
+        && (!('roastDate' in data) || (
+          data.roastDate is string
+          && data.roastDate.size() <= 20
+          && (data.roastDate.size() == 0 || data.roastDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))
+        ))
         && data.tastingNotes is string
         && data.tastingNotes.size() <= 240
         && (!('archived' in data) || data.archived is bool)
@@ -370,6 +376,7 @@ service cloud.firestore {
               'origin',
               'process',
               'roast',
+              'roastDate',
               'tastingNotes',
               'archived',
               'updatedAt'

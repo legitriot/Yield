@@ -114,6 +114,12 @@
           "enum": ["light", "medium", "dark"],
           "description": "Roast level."
         },
+        "roastDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Optional ISO roast date (YYYY-MM-DD) for tracking days off roast."
+        },
         "tastingNotes": {
           "type": "string",
           "maxLength": 240,

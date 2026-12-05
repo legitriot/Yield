@@ -1010,7 +1010,9 @@ export function calculateBrewSteps(
     }
   });
 
-  // Compute scaled durations when a custom target time is set
+  // Compute durations when a custom target time is set:
+  // Preserve fixed bloom/pour/steep timings and apply deltas to the final drawdown/extraction step
+  // unless clamping the final step below a safe minimum requires proportional fallback.
   const baseDurationSec = getRecipeDurationSec(recipe);
   const desiredTotalSec =
     typeof targetTimeSecOverride === 'number' &&
@@ -1019,17 +1021,25 @@ export function calculateBrewSteps(
       ? Math.round(targetTimeSecOverride)
       : baseDurationSec;
 
-  const scaleFactor = baseDurationSec > 0 ? desiredTotalSec / baseDurationSec : 1;
-  const scaledDurations = recipe.steps.map((step) =>
-    Math.max(1, Math.round(step.durationSec * scaleFactor))
-  );
+  let scaledDurations = recipe.steps.map((step) => step.durationSec);
+  const deltaSec = desiredTotalSec - baseDurationSec;
 
-  // Adjust final step by any small rounding remainder so total matches desiredTotalSec exactly
-  if (scaledDurations.length > 0) {
-    const sumSoFar = scaledDurations.reduce((a, b) => a + b, 0);
-    const diff = desiredTotalSec - sumSoFar;
+  if (deltaSec !== 0 && scaledDurations.length > 0) {
     const lastIdx = scaledDurations.length - 1;
-    scaledDurations[lastIdx] = Math.max(1, scaledDurations[lastIdx] + diff);
+    const minLastStepSec = Math.min(10, Math.max(1, Math.round(recipe.steps[lastIdx].durationSec * 0.4)));
+    const candidateLastSec = scaledDurations[lastIdx] + deltaSec;
+
+    if (candidateLastSec >= minLastStepSec) {
+      scaledDurations[lastIdx] = candidateLastSec;
+    } else {
+      const scaleFactor = baseDurationSec > 0 ? desiredTotalSec / baseDurationSec : 1;
+      scaledDurations = recipe.steps.map((step) =>
+        Math.max(1, Math.round(step.durationSec * scaleFactor))
+      );
+      const sumSoFar = scaledDurations.reduce((a, b) => a + b, 0);
+      const diff = desiredTotalSec - sumSoFar;
+      scaledDurations[lastIdx] = Math.max(1, scaledDurations[lastIdx] + diff);
+    }
   }
 
   let elapsedSec = 0;
