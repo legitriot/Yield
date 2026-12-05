@@ -474,9 +474,20 @@ export function StepTimerList({
 
           {!allComplete && activeStep && activeStepCopy && (
             <div className="text-xs text-deck-ink/85 truncate tabular-nums">
-              {activeStep.pourGrams > 0
-                ? `${activeStep.isIceStep ? t.addIce : t.pourWord} +${formatWeight(activeStep.pourGrams, unitSystem)} ${t.toWord} ${formatWeight(activeStep.cumulativeGrams, unitSystem)}`
-                : activeStepCopy.cue ?? t.holdWaitTimer}
+              {activeStep.pourGrams > 0 ? (
+                <>
+                  <span>{activeStep.isIceStep ? t.addIce : t.pourWord} </span>
+                  <span dir="ltr" className="font-mono inline-block">
+                    +{formatWeight(activeStep.pourGrams, unitSystem)}
+                  </span>
+                  <span> {t.toWord} </span>
+                  <span dir="ltr" className="font-mono inline-block">
+                    {formatWeight(activeStep.cumulativeGrams, unitSystem)}
+                  </span>
+                </>
+              ) : (
+                activeStepCopy.cue ?? t.holdWaitTimer
+              )}
             </div>
           )}
 
@@ -486,11 +497,19 @@ export function StepTimerList({
               <span>
                 {String(nextStep.stepNumber).padStart(2, '0')}. {nextStepCopy.title}{' '}
               </span>
-              <span dir="ltr" className="font-mono inline-block">
+              <span>
                 (
-                {nextStep.pourGrams > 0
-                  ? `+${formatWeight(nextStep.pourGrams, unitSystem)} ${t.atWord} ${formatSeconds(nextStep.startSec)}`
-                  : `${t.atWord} ${formatSeconds(nextStep.startSec)}`}
+                {nextStep.pourGrams > 0 && (
+                  <>
+                    <span dir="ltr" className="font-mono inline-block">
+                      +{formatWeight(nextStep.pourGrams, unitSystem)}
+                    </span>{' '}
+                  </>
+                )}
+                {t.atWord}{' '}
+                <span dir="ltr" className="font-mono inline-block">
+                  {formatSeconds(nextStep.startSec)}
+                </span>
                 )
               </span>
             </div>
@@ -573,7 +592,7 @@ export function StepTimerList({
         {/* Hairline Progress Bar */}
         <div className="absolute bottom-0 left-0 right-0 h-1 bg-deck-line">
           <div
-            className="h-full bg-deck-cta origin-left transition-transform duration-200 ease-out"
+            className="h-full bg-deck-cta origin-left rtl:origin-right transition-transform duration-200 ease-out"
             style={{ transform: `scaleX(${overallProgress})` }}
           />
         </div>
@@ -718,7 +737,7 @@ export function StepTimerList({
                   {(isRunning || isStarted || isDone || isActiveStep) && (
                     <div className="mt-3 h-[2px] w-full bg-line overflow-hidden rounded-full">
                       <div
-                        className="h-full bg-accent origin-left transition-transform duration-200 ease-out"
+                        className="h-full bg-accent origin-left rtl:origin-right transition-transform duration-200 ease-out"
                         style={{ transform: `scaleX(${progress})` }}
                       />
                     </div>

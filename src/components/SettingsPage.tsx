@@ -283,7 +283,7 @@ export function SettingsPage({
           {(
             [
               { id: 'en' as Language, title: 'English', subtitle: 'Left-to-right · DM Sans' },
-              { id: 'fa' as Language, title: 'فارسی', subtitle: 'راست‌به‌چپ · فونت B Zar' },
+              { id: 'fa' as Language, title: 'فارسی', subtitle: 'راست‌به‌چپ · فونت Noto Naskh Arabic' },
             ] as const
           ).map((item) => {
             const isSelected = lang === item.id;

@@ -2,23 +2,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant pastel (&:where(.pastel, .pastel *));
 
-@font-face {
-  font-family: "B Zar";
-  src:
-    local("B Zar"),
-    local("BZar"),
-    local("XB Zar"),
-    url("https://cdn.jsdelivr.net/gh/intuxicated/css-persian@master/fonts/BZar.woff") format("woff"),
-    url("https://cdn.jsdelivr.net/gh/intuxicated/css-persian@master/fonts/BZar.ttf") format("truetype");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
-}
-
 @theme inline {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-fa: "DM Sans", "B Zar", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-fa: "DM Sans", "Noto Naskh Arabic", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-bg: var(--yield-bg);
@@ -146,8 +132,23 @@
   html[lang="fa"] {
     font-family: var(--font-fa);
     --font-sans: var(--font-fa);
-    font-size: 18px;
-    line-height: 1.6;
+    font-size: 16.5px;
+    line-height: 1.7;
+  }
+
+  /* Prevent tracking-tight/wide from breaking Arabic/Persian glyph connections */
+  html[lang="fa"] *:not(.font-mono) {
+    letter-spacing: 0 !important;
+  }
+
+  html[lang="fa"] input,
+  html[lang="fa"] textarea,
+  html[lang="fa"] select {
+    line-height: 1.65;
+  }
+
+  html[lang="fa"] [dir="ltr"] {
+    unicode-bidi: isolate;
   }
 
   button,

@@ -471,7 +471,7 @@ export function BrewConfigurator({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => onSelectGrind(grind.id)}
-                className={`min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-semibold transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap cursor-pointer ${
+                className={`min-h-[44px] px-2 sm:px-2.5 py-2 rounded-lg text-xs font-semibold transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap cursor-pointer ${
                   isSelected ? SELECTED_CONFIG_SURFACE : UNSELECTED_CONFIG_SURFACE
                 }`}
               >
@@ -506,7 +506,10 @@ export function BrewConfigurator({
             >
               <Minus className="w-4 h-4" />
             </button>
-            <div className="min-w-[86px] px-1 text-center font-mono text-sm font-semibold tabular-nums text-ink whitespace-nowrap">
+            <div
+              dir={lang === 'fa' ? 'rtl' : 'ltr'}
+              className="min-w-[86px] px-1 text-center font-mono text-sm font-semibold tabular-nums text-ink whitespace-nowrap"
+            >
               {config.grinderClicks}{' '}
               <span className="text-xs font-normal text-ink-muted font-sans">
                 {t.clicksShort}

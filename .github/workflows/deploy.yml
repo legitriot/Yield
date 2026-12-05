@@ -30,6 +30,8 @@ jobs:
 
       - name: Build
         run: bun run build
+        env:
+          VITE_BASE_PATH: /Yield/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

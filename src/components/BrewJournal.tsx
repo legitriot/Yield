@@ -187,7 +187,7 @@ export function BrewJournal({
                 </p>
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
                 {/* Active / Archived Segmented Toggle */}
                 <div
                   role="tablist"
@@ -317,7 +317,7 @@ export function BrewJournal({
                             className="min-h-[44px] px-3.5 rounded-xl border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                           >
                             <span>{t.useForBrew}</span>
-                            <ArrowUpRight className="w-3.5 h-3.5" />
+                            <ArrowUpRight className="w-3.5 h-3.5 rtl:-scale-x-100" />
                           </button>
                         )}
 
@@ -331,7 +331,7 @@ export function BrewJournal({
                                     onDeleteBean(bean.id);
                                     setConfirmDeleteBeanId(null);
                                   }}
-                                  className="min-h-[44px] px-3 rounded-xl bg-accent text-accent-ink text-xs font-semibold cursor-pointer"
+                                  className="min-h-[44px] px-3 rounded-xl bg-accent text-accent-ink text-xs font-semibold whitespace-nowrap cursor-pointer"
                                 >
                                   {t.deleteBean}
                                 </button>
@@ -599,7 +599,7 @@ export function BrewJournal({
                         className="min-h-[44px] px-3.5 py-2 rounded-xl border border-line-strong text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                       >
                         <span>{t.loadSetup}</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
+                        <ArrowUpRight className="w-3.5 h-3.5 rtl:-scale-x-100" />
                       </button>
 
                       <button
@@ -619,7 +619,7 @@ export function BrewJournal({
                               onDeleteLog(entry.id);
                               setConfirmDeleteId(null);
                             }}
-                            className="min-h-[44px] px-3 rounded-xl bg-accent text-accent-ink text-xs font-semibold cursor-pointer"
+                            className="min-h-[44px] px-3 rounded-xl bg-accent text-accent-ink text-xs font-semibold whitespace-nowrap cursor-pointer"
                           >
                             {t.deleteWord}
                           </button>

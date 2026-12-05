@@ -820,7 +820,7 @@ export default function App() {
     <div className="min-h-screen bg-bg text-ink transition-colors duration-150 flex flex-col">
       {/* Top Bar — Clean 3-Zone Contract: Wordmark, Unified Nav Tabs (Journal · Brew · + Log), Top-Right Settings Icon */}
       <header className="border-b border-line bg-surface">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Brand Wordmark ("Yield.") with app favicon on the left */}
           <button
             type="button"

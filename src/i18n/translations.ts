@@ -596,7 +596,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     upNextLabel: 'گام بعدی',
     atWord: 'در',
     resetLabel: 'بازنشانی',
-    confirmResetLabel: 'ریست تایمر',
+    confirmResetLabel: 'بازنشانی تایمر',
     tapStepHint: 'برای پرش تایمر روی گام بزنید',
     doneLabel: 'انجام شد',
     stepByStepTitle: 'مراحل دم‌آوری گام‌به‌گام',
@@ -674,9 +674,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       over: 'بیش‌عصاره',
     },
     balanceLong: {
-      under: 'کم‌عصاره (Under)',
-      balanced: 'متعادل (Balanced)',
-      over: 'بیش‌عصاره (Over)',
+      under: 'کم‌عصاره‌گیری',
+      balanced: 'عصاره‌گیری متعادل',
+      over: 'بیش‌عصاره‌گیری',
     },
     processNames: {
       washed: 'شسته',

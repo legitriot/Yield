@@ -6,7 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: '/Yield/',
+    base:
+      process.env.VITE_BASE_PATH ||
+      (process.env.GITHUB_ACTIONS === 'true' ? '/Yield/' : '/'),
     plugins: [
       react(),
       tailwindcss(),
