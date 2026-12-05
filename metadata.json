@@ -1,0 +1,6 @@
+{
+  "name": "Gram",
+  "description": "Minimal black-and-white barista brew guide with dynamic recipe scaling, per-step timers, and a dial-in brew journal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

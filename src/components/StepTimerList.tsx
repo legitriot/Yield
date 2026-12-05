@@ -1,0 +1,747 @@
+import {
+  BookmarkPlus,
+  Check,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { TRANSLATIONS, getRecipeLocalized, getStepLocalized } from '../i18n/translations';
+import {
+  BrewRecipe,
+  CalculatedBrewStep,
+  CoffeeBean,
+  Language,
+  UnitSystem,
+} from '../types/brew';
+import { formatSeconds, formatTemp, formatWeight } from '../utils/format';
+import { playStepChime } from '../utils/sound';
+
+interface StepTimerListProps {
+  lang: Language;
+  unitSystem: UnitSystem;
+  recipe: BrewRecipe;
+  activeBean?: CoffeeBean;
+  steps: CalculatedBrewStep[];
+  totalWaterGrams: number;
+  totalDurationSec: number;
+  waterTempC: number;
+  configKey: string;
+  isFocusMode?: boolean;
+  onBrewStart?: () => void;
+  onProgressChange?: (progress: number) => void;
+  onElapsedChange?: (elapsedSec: number) => void;
+  onLogBrew: (actualTimeSec: number) => void;
+}
+
+export function StepTimerList({
+  lang,
+  unitSystem,
+  recipe,
+  activeBean,
+  steps,
+  totalWaterGrams,
+  totalDurationSec,
+  waterTempC,
+  configKey,
+  isFocusMode = false,
+  onBrewStart,
+  onProgressChange,
+  onElapsedChange,
+  onLogBrew,
+}: StepTimerListProps) {
+  const t = TRANSLATIONS[lang];
+  const localizedRecipe = getRecipeLocalized(recipe.id, lang, {
+    name: recipe.name,
+    summary: recipe.summary,
+  });
+
+  // Store elapsed milliseconds per step id for drift-free accuracy
+  const [elapsedMsByStep, setElapsedMsByStep] = useState<Record<string, number>>({});
+  const [runningStepId, setRunningStepId] = useState<string | null>(null);
+  const [focusedStepId, setFocusedStepId] = useState<string | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState<boolean>(false);
+  const [autoAdvance, setAutoAdvance] = useState<boolean>(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+
+  const elapsedMsRef = useRef<Record<string, number>>({});
+  const lastTickRef = useRef<number | null>(null);
+  const stepsRef = useRef<CalculatedBrewStep[]>(steps);
+  stepsRef.current = steps;
+
+  const autoAdvanceRef = useRef(autoAdvance);
+  autoAdvanceRef.current = autoAdvance;
+
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+
+  const updateElapsed = (next: Record<string, number>) => {
+    elapsedMsRef.current = next;
+    setElapsedMsByStep(next);
+  };
+
+  // Reset timers when method or recipe changes
+  useEffect(() => {
+    setRunningStepId(null);
+    setFocusedStepId(null);
+    setConfirmingReset(false);
+    updateElapsed({});
+    lastTickRef.current = null;
+  }, [configKey]);
+
+  // Clear reset confirmation if timer starts running
+  useEffect(() => {
+    if (runningStepId) {
+      setConfirmingReset(false);
+    }
+  }, [runningStepId]);
+
+  // Drift-free timer loop using wall-clock deltas
+  useEffect(() => {
+    if (!runningStepId) {
+      lastTickRef.current = null;
+      return;
+    }
+
+    lastTickRef.current = performance.now();
+
+    const interval = window.setInterval(() => {
+      const now = performance.now();
+      const delta = lastTickRef.current !== null ? now - lastTickRef.current : 100;
+      lastTickRef.current = now;
+
+      const currentSteps = stepsRef.current;
+      const stepIdx = currentSteps.findIndex((s) => s.id === runningStepId);
+      if (stepIdx === -1) return;
+
+      const step = currentSteps[stepIdx];
+      const targetMs = step.durationSec * 1000;
+      const prevMap = elapsedMsRef.current;
+      const prevMs = prevMap[runningStepId] ?? 0;
+      const nextMs = Math.min(targetMs, prevMs + delta);
+
+      const nextMap = {
+        ...prevMap,
+        [runningStepId]: nextMs,
+      };
+      updateElapsed(nextMap);
+
+      if (nextMs >= targetMs) {
+        const nextIncomplete = currentSteps.find(
+          (s, idx) => idx > stepIdx && (nextMap[s.id] ?? 0) < s.durationSec * 1000
+        );
+
+        if (soundEnabledRef.current) {
+          playStepChime(!nextIncomplete);
+        }
+
+        if (autoAdvanceRef.current && nextIncomplete) {
+          setRunningStepId(nextIncomplete.id);
+          setFocusedStepId(nextIncomplete.id);
+        } else {
+          setRunningStepId(null);
+          setFocusedStepId(nextIncomplete?.id ?? null);
+        }
+      }
+    }, 100);
+
+    return () => window.clearInterval(interval);
+  }, [runningStepId]);
+
+  const totalElapsedMs = steps.reduce((acc, s) => {
+    const ms = Math.min(elapsedMsByStep[s.id] ?? 0, s.durationSec * 1000);
+    return acc + ms;
+  }, 0);
+
+  const totalElapsedSec = Math.floor(totalElapsedMs / 1000);
+  const overallProgress =
+    totalDurationSec > 0 ? Math.min(1, totalElapsedMs / (totalDurationSec * 1000)) : 0;
+
+  useEffect(() => {
+    onProgressChange?.(overallProgress);
+  }, [overallProgress, onProgressChange]);
+
+  useEffect(() => {
+    return () => {
+      onProgressChange?.(0);
+    };
+  }, [onProgressChange]);
+
+  const completedCount = steps.filter(
+    (s) => (elapsedMsByStep[s.id] ?? 0) >= s.durationSec * 1000
+  ).length;
+  const allComplete = steps.length > 0 && completedCount === steps.length;
+
+  const activeStep =
+    steps.find((s) => s.id === runningStepId) ??
+    (focusedStepId ? steps.find((s) => s.id === focusedStepId) : undefined) ??
+    steps.find((s) => (elapsedMsByStep[s.id] ?? 0) < s.durationSec * 1000) ??
+    steps[steps.length - 1];
+
+  const activeStepIndex = activeStep ? steps.findIndex((s) => s.id === activeStep.id) : -1;
+  const nextStep = activeStepIndex >= 0 ? steps[activeStepIndex + 1] : undefined;
+
+  const activeStepCopy = activeStep
+    ? getStepLocalized(recipe.id, activeStep.id, lang, {
+        title: activeStep.title,
+        instruction: activeStep.instruction,
+        cue: activeStep.cue,
+      })
+    : null;
+
+  const nextStepCopy = nextStep
+    ? getStepLocalized(recipe.id, nextStep.id, lang, {
+        title: nextStep.title,
+        instruction: nextStep.instruction,
+        cue: nextStep.cue,
+      })
+    : null;
+
+  const handleToggleMaster = () => {
+    if (runningStepId) {
+      setRunningStepId(null);
+      return;
+    }
+
+    setConfirmingReset(false);
+
+    if (allComplete) {
+      updateElapsed({});
+      if (steps[0]) {
+        setFocusedStepId(steps[0].id);
+        setRunningStepId(steps[0].id);
+        onBrewStart?.();
+      }
+      return;
+    }
+
+    const targetStep =
+      (focusedStepId
+        ? steps.find(
+            (s) => s.id === focusedStepId && (elapsedMsRef.current[s.id] ?? 0) < s.durationSec * 1000
+          )
+        : undefined) ??
+      steps.find((s) => (elapsedMsRef.current[s.id] ?? 0) < s.durationSec * 1000);
+
+    if (targetStep) {
+      setFocusedStepId(targetStep.id);
+      setRunningStepId(targetStep.id);
+      onBrewStart?.();
+    }
+  };
+
+  // Report live elapsed seconds upward so header/mobile Log captures real timed duration
+  useEffect(() => {
+    onElapsedChange?.(totalElapsedSec);
+  }, [totalElapsedSec, onElapsedChange]);
+
+  // Keep mobile screen awake while timer is actively running
+  useEffect(() => {
+    if (!runningStepId) return;
+    const wakeLockApi = (
+      navigator as Navigator & {
+        wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+      }
+    ).wakeLock;
+    if (!wakeLockApi) return;
+
+    let sentinel: { release: () => Promise<void> } | null = null;
+    let disposed = false;
+
+    const acquire = async () => {
+      try {
+        sentinel = await wakeLockApi.request('screen');
+        if (disposed && sentinel) {
+          void sentinel.release();
+          sentinel = null;
+        }
+      } catch {
+        // Ignore wake lock rejection (e.g., low battery / iframe restriction)
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && !disposed) {
+        void acquire();
+      }
+    };
+
+    void acquire();
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (sentinel) {
+        void sentinel.release().catch(() => undefined);
+      }
+    };
+  }, [runningStepId]);
+
+  // Spacebar shortcut to start/pause when not typing or focusing a button/dialog
+  const toggleMasterRef = useRef(handleToggleMaster);
+  toggleMasterRef.current = handleToggleMaster;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const activeEl = document.activeElement;
+      const tag = activeEl?.tagName.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a') {
+        return;
+      }
+      e.preventDefault();
+      toggleMasterRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleResetAll = () => {
+    setRunningStepId(null);
+    setFocusedStepId(null);
+    setConfirmingReset(false);
+    updateElapsed({});
+    lastTickRef.current = null;
+  };
+
+  const handleSkipStep = () => {
+    if (!activeStep) return;
+    const currentIdx = steps.findIndex((s) => s.id === activeStep.id);
+    const wasRunning = runningStepId !== null;
+
+    updateElapsed({
+      ...elapsedMsRef.current,
+      [activeStep.id]: activeStep.durationSec * 1000,
+    });
+
+    const upcoming = steps[currentIdx + 1];
+    if (upcoming) {
+      setFocusedStepId(upcoming.id);
+      if (wasRunning) {
+        setRunningStepId(upcoming.id);
+      } else {
+        setRunningStepId(null);
+      }
+    } else {
+      setRunningStepId(null);
+      setFocusedStepId(null);
+    }
+  };
+
+  const handleJumpToStep = (targetIdx: number) => {
+    const targetStep = steps[targetIdx];
+    if (!targetStep) return;
+
+    const nextMap: Record<string, number> = {};
+    steps.forEach((s, idx) => {
+      if (idx < targetIdx) {
+        nextMap[s.id] = s.durationSec * 1000;
+      } else {
+        nextMap[s.id] = 0;
+      }
+    });
+
+    updateElapsed(nextMap);
+    setFocusedStepId(targetStep.id);
+    setConfirmingReset(false);
+
+    if (runningStepId !== null) {
+      lastTickRef.current = performance.now();
+      setRunningStepId(targetStep.id);
+    }
+  };
+
+  const canShowProtectedReset = !runningStepId && totalElapsedMs > 0;
+
+  const liveAnnouncement = allComplete
+    ? t.brewCompleteStatus
+    : runningStepId && activeStep && activeStepCopy
+      ? `${String(activeStep.stepNumber).padStart(2, '0')}. ${activeStepCopy.title}`
+      : '';
+
+  return (
+    <div className="space-y-6">
+      {/* Screen-reader live step transition announcements */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
+
+      {/* Master Brew Timer Deck — Focal Anchor */}
+      <section
+        aria-label={t.aria.activeBrewTimer}
+        className={`rounded-2xl border border-deck-line bg-deck text-deck-ink p-5 sm:p-6 overflow-hidden relative transition-all duration-200 ease-out ${
+          isFocusMode ? 'md:sticky md:top-[68px] md:z-20' : ''
+        }`}
+      >
+        {/* Top Metadata + Protected Reset Corner */}
+        <div className="flex items-center justify-between gap-3 min-h-[44px]">
+          <div className="min-w-0 text-xs text-deck-muted flex items-center gap-2 flex-wrap">
+            <span className="truncate">{localizedRecipe.name}</span>
+            {activeBean && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate max-w-[180px]">{activeBean.name}</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums whitespace-nowrap">
+              {t.stepsCount(completedCount, steps.length)}
+            </span>
+          </div>
+
+          {canShowProtectedReset && (
+            <div className="shrink-0 flex items-center gap-1.5">
+              {confirmingReset ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleResetAll}
+                    className="min-h-[44px] px-3 rounded-xl bg-deck-cta text-deck-cta-ink text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t.confirmResetLabel}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingReset(false)}
+                    aria-label={t.cancel}
+                    className="min-h-[44px] min-w-[44px] rounded-xl border border-deck-line flex items-center justify-center text-deck-muted hover:text-deck-ink hover:border-deck-ink/50 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(true)}
+                  aria-label={t.aria.resetBrewTimer}
+                  className="min-h-[44px] px-3 rounded-xl border border-deck-line text-deck-muted hover:text-deck-ink hover:border-deck-ink/40 text-xs font-medium inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t.resetLabel}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Primary Timer Clock & Scale Target Row */}
+        <div className="mt-2 flex items-end justify-between gap-4">
+          <div dir="ltr" className="inline-flex items-baseline gap-3">
+            <span className="font-mono text-4xl sm:text-5xl font-bold tracking-tight tabular-nums leading-none">
+              {formatSeconds(totalElapsedSec)}
+            </span>
+            <span className="font-mono text-sm text-deck-muted tabular-nums">
+              / {formatSeconds(totalDurationSec)}
+            </span>
+          </div>
+
+          {activeStep && (
+            <div className="text-end shrink-0">
+              <div className="text-xs text-deck-muted">
+                {allComplete
+                  ? t.finalTarget
+                  : t.stepTarget(String(activeStep.stepNumber).padStart(2, '0'))}
+              </div>
+              <div
+                dir="ltr"
+                className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums leading-none text-deck-ink"
+              >
+                {formatWeight(
+                  allComplete ? totalWaterGrams : activeStep.cumulativeGrams,
+                  unitSystem
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Active Step Status Line + Up Next Preview */}
+        <div className="mt-4 pt-4 border-t border-deck-line space-y-1.5">
+          <div className="text-sm font-semibold truncate">
+            {allComplete
+              ? t.brewCompleteStatus
+              : activeStep && activeStepCopy
+                ? `${String(activeStep.stepNumber).padStart(2, '0')}. ${activeStepCopy.title}`
+                : t.readyToBrew}
+          </div>
+
+          {!allComplete && activeStep && activeStepCopy && (
+            <div className="text-xs text-deck-ink/85 truncate tabular-nums">
+              {activeStep.pourGrams > 0
+                ? `${activeStep.isIceStep ? t.addIce : t.pourWord} +${formatWeight(activeStep.pourGrams, unitSystem)} ${t.toWord} ${formatWeight(activeStep.cumulativeGrams, unitSystem)}`
+                : activeStepCopy.cue ?? t.holdWaitTimer}
+            </div>
+          )}
+
+          {!allComplete && nextStep && nextStepCopy && (
+            <div className="text-xs text-deck-muted truncate pt-0.5 tabular-nums">
+              <span>{t.upNextLabel}: </span>
+              <span>
+                {String(nextStep.stepNumber).padStart(2, '0')}. {nextStepCopy.title}{' '}
+              </span>
+              <span dir="ltr" className="font-mono inline-block">
+                (
+                {nextStep.pourGrams > 0
+                  ? `+${formatWeight(nextStep.pourGrams, unitSystem)} ${t.atWord} ${formatSeconds(nextStep.startSec)}`
+                  : `${t.atWord} ${formatSeconds(nextStep.startSec)}`}
+                )
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Controls Row */}
+        <div className="mt-5 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleMaster}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-deck-cta text-deck-cta-ink text-sm font-semibold flex items-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+            >
+              {runningStepId ? (
+                <>
+                  <Pause className="w-4 h-4 fill-current" />
+                  <span>{t.pause}</span>
+                </>
+              ) : allComplete ? (
+                <>
+                  <RotateCcw className="w-4 h-4" />
+                  <span>{t.brewAgain}</span>
+                </>
+              ) : totalElapsedMs > 0 ? (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>{t.resume}</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>{t.startBrew}</span>
+                </>
+              )}
+            </button>
+
+            {!allComplete && totalElapsedMs > 0 && (
+              <button
+                type="button"
+                onClick={handleSkipStep}
+                aria-label={t.aria.skipStep}
+                className="min-h-[44px] min-w-[44px] rounded-xl border border-deck-line flex items-center justify-center text-deck-ink hover:border-deck-ink/50 active:scale-95 transition-all cursor-pointer"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAutoAdvance((v) => !v)}
+              aria-pressed={autoAdvance}
+              className={`min-h-[44px] px-3 rounded-xl border text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
+                autoAdvance
+                  ? 'border-deck-ink/40 text-deck-ink'
+                  : 'border-deck-line text-deck-muted'
+              }`}
+            >
+              {autoAdvance ? t.autoNextOn : t.autoNextOff}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((v) => !v)}
+              aria-label={soundEnabled ? t.aria.muteChime : t.aria.enableChime}
+              aria-pressed={soundEnabled}
+              className={`min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
+                soundEnabled
+                  ? 'border-deck-ink/40 text-deck-ink'
+                  : 'border-deck-line text-deck-muted'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Hairline Progress Bar */}
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-deck-line">
+          <div
+            className="h-full bg-deck-cta origin-left transition-transform duration-200 ease-out"
+            style={{ transform: `scaleX(${overallProgress})` }}
+          />
+        </div>
+      </section>
+
+      {/* Streamlined Step-by-Step Recipe List — Tap Any Row to Jump Timer */}
+      <section aria-labelledby="section-steps">
+        <div className="flex items-baseline justify-between gap-2 mb-3">
+          <div>
+            <h2 id="section-steps" className="text-sm font-semibold tracking-tight text-ink">
+              {t.stepByStepTitle}
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">{t.tapStepHint}</p>
+          </div>
+          <span dir="ltr" className="text-xs text-ink-muted font-mono tabular-nums shrink-0">
+            {formatWeight(totalWaterGrams, unitSystem)} · {formatTemp(waterTempC, unitSystem)} ·{' '}
+            {formatSeconds(totalDurationSec)}
+          </span>
+        </div>
+
+        <ol className="space-y-1.5 border-t border-b border-line py-2">
+          {steps.map((step, idx) => {
+            const targetMs = step.durationSec * 1000;
+            const elapsedMs = Math.min(elapsedMsByStep[step.id] ?? 0, targetMs);
+            const remainingSec = Math.ceil((targetMs - elapsedMs) / 1000);
+            const progress = targetMs > 0 ? elapsedMs / targetMs : 0;
+            const isDone = elapsedMs >= targetMs && targetMs > 0;
+            const isStarted = elapsedMs > 0 && !isDone;
+            const isActiveStep = !allComplete && activeStep?.id === step.id;
+            const isRunning = runningStepId === step.id;
+            const stepCopy = getStepLocalized(recipe.id, step.id, lang, {
+              title: step.title,
+              instruction: step.instruction,
+              cue: step.cue,
+            });
+
+            return (
+              <li key={step.id}>
+                <button
+                  type="button"
+                  onClick={() => handleJumpToStep(idx)}
+                  aria-current={isActiveStep ? 'step' : undefined}
+                  className={`w-full min-h-[56px] text-start rounded-xl px-4 py-3.5 transition-all duration-200 ease-out cursor-pointer ${
+                    isActiveStep
+                      ? 'bg-accent-soft border border-accent/40'
+                      : isDone
+                        ? 'opacity-50 hover:opacity-80 border border-transparent hover:bg-surface-muted/70'
+                        : 'border border-transparent hover:bg-surface-muted/70'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    {/* Step Index + Details */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2.5 flex-wrap">
+                        <span
+                          className={`font-mono text-xs font-semibold tabular-nums ${
+                            isDone
+                              ? 'text-ink-muted'
+                              : isActiveStep
+                                ? 'text-accent'
+                                : 'text-ink-muted'
+                          }`}
+                        >
+                          {String(step.stepNumber).padStart(2, '0')}
+                        </span>
+                        <h3
+                          className={`text-sm font-semibold tracking-tight ${
+                            isDone ? 'text-ink-muted line-through' : 'text-ink'
+                          }`}
+                        >
+                          {stepCopy.title}
+                        </h3>
+                        <span
+                          dir="ltr"
+                          className="font-mono text-xs text-ink-muted tabular-nums"
+                        >
+                          {formatSeconds(step.startSec)}–{formatSeconds(step.endSec)}
+                        </span>
+                      </div>
+
+                      {/* Scaled Weight Target */}
+                      <div className="mt-1.5 flex items-center gap-2 text-xs tabular-nums text-ink">
+                        {step.pourGrams > 0 ? (
+                          <>
+                            <span className="font-semibold">
+                              {step.isIceStep ? t.iceWord : t.pourWord}{' '}
+                              <span dir="ltr" className="font-mono inline-block">
+                                +{formatWeight(step.pourGrams, unitSystem)}
+                              </span>
+                            </span>
+                            <span aria-hidden="true" className="text-ink-muted">
+                              ·
+                            </span>
+                            <span className="text-ink-muted">
+                              {t.scaleWord}{' '}
+                              <span dir="ltr" className="font-mono inline-block">
+                                {formatWeight(step.cumulativeGrams, unitSystem)}
+                              </span>
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold">{t.noPour}</span>
+                            <span aria-hidden="true" className="text-ink-muted">
+                              ·
+                            </span>
+                            <span className="text-ink-muted">
+                              {t.holdAt}{' '}
+                              <span dir="ltr" className="font-mono inline-block">
+                                {formatWeight(step.cumulativeGrams, unitSystem)}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <p className="mt-1.5 text-sm text-ink-muted leading-relaxed max-w-xl">
+                        {stepCopy.instruction}
+                      </p>
+                    </div>
+
+                    {/* Clean Right-Aligned Countdown / Done Readout */}
+                    <div className="flex flex-col items-end justify-start gap-1 shrink-0 pt-0.5">
+                      <div
+                        dir="ltr"
+                        className={`font-mono text-base sm:text-lg font-bold tabular-nums leading-none flex items-center gap-1.5 ${
+                          isDone
+                            ? 'text-ink-muted'
+                            : isActiveStep
+                              ? 'text-accent'
+                              : 'text-ink'
+                        }`}
+                      >
+                        {isDone && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+                        <span>{isDone ? '00:00' : formatSeconds(remainingSec)}</span>
+                      </div>
+                      {isDone && <span className="text-[11px] text-ink-muted">{t.doneLabel}</span>}
+                    </div>
+                  </div>
+
+                  {/* Per-Step Accent Progress Bar */}
+                  {(isRunning || isStarted || isDone || isActiveStep) && (
+                    <div className="mt-3 h-[2px] w-full bg-line overflow-hidden rounded-full">
+                      <div
+                        className="h-full bg-accent origin-left transition-transform duration-200 ease-out"
+                        style={{ transform: `scaleX(${progress})` }}
+                      />
+                    </div>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Bottom Log Brew CTA */}
+        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+          <p className="text-xs text-ink-muted">{t.savePromptHint}</p>
+          <button
+            type="button"
+            onClick={() => onLogBrew(totalElapsedSec > 0 ? totalElapsedSec : totalDurationSec)}
+            className="min-h-[48px] px-5 py-3 rounded-xl bg-accent text-accent-ink text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BookmarkPlus className="w-4 h-4" />
+            <span>{t.logThisBrew}</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

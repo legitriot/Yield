@@ -1,0 +1,424 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidMethodId(methodId) {
+      return methodId is string && methodId in [
+        'v60',
+        'origami',
+        'chemex',
+        'pulsar',
+        'espresso',
+        'aeropress',
+        'clever',
+        'kalita',
+        'french-press'
+      ];
+    }
+
+    function isValidPinnedMethods(methods) {
+      return methods is list
+        && methods.size() >= 1
+        && methods.size() <= 3
+        && methods[0] is string
+        && methods.hasOnly([
+          'v60',
+          'origami',
+          'chemex',
+          'pulsar',
+          'espresso',
+          'aeropress',
+          'clever',
+          'kalita',
+          'french-press'
+        ]);
+    }
+
+    function isValidGrindLevel(grindLevel) {
+      return grindLevel is string && grindLevel in [
+        'extra-fine',
+        'fine',
+        'medium-fine',
+        'medium',
+        'medium-coarse',
+        'coarse'
+      ];
+    }
+
+    function isValidBeanProcess(process) {
+      return process is string && process in ['washed', 'natural', 'honey', 'anaerobic'];
+    }
+
+    function isValidBeanRoast(roast) {
+      return roast is string && roast in ['light', 'medium', 'dark'];
+    }
+
+    function isValidBalance(balance) {
+      return balance is string && balance in ['under', 'balanced', 'over'];
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'lang',
+          'darkMode',
+          'seededDefaults',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'lang',
+          'darkMode',
+          'theme',
+          'unitSystem',
+          'pinnedMethods',
+          'activeMethodId',
+          'activeRecipeId',
+          'activeBeanId',
+          'seededDefaults',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.lang is string
+        && data.lang in ['en', 'fa']
+        && data.darkMode is bool
+        && (!('theme' in data) || (data.theme is string && data.theme in ['light', 'sepia', 'dark', 'pastel']))
+        && (!('unitSystem' in data) || (data.unitSystem is string && data.unitSystem in ['metric', 'imperial']))
+        && (!('pinnedMethods' in data) || isValidPinnedMethods(data.pinnedMethods))
+        && data.seededDefaults is bool
+        && (!('activeMethodId' in data) || isValidMethodId(data.activeMethodId))
+        && (!('activeRecipeId' in data) || (
+          data.activeRecipeId is string
+          && data.activeRecipeId.size() >= 1
+          && data.activeRecipeId.size() <= 64
+          && data.activeRecipeId.matches('^[a-zA-Z0-9_\\-]+$')
+        ))
+        && (!('activeBeanId' in data) || (
+          data.activeBeanId is string
+          && data.activeBeanId.size() <= 128
+          && (data.activeBeanId.size() == 0 || data.activeBeanId.matches('^[a-zA-Z0-9_\\-]+$'))
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoffeeBean(data, userId, beanId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'roaster',
+          'origin',
+          'process',
+          'roast',
+          'tastingNotes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'roaster',
+          'origin',
+          'process',
+          'roast',
+          'tastingNotes',
+          'archived',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == beanId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.roaster is string
+        && data.roaster.size() <= 100
+        && data.origin is string
+        && data.origin.size() <= 120
+        && isValidBeanProcess(data.process)
+        && isValidBeanRoast(data.roast)
+        && data.tastingNotes is string
+        && data.tastingNotes.size() <= 240
+        && (!('archived' in data) || data.archived is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrewLog(data, userId, logId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'loggedAt',
+          'methodId',
+          'methodName',
+          'recipeId',
+          'recipeName',
+          'coffeeName',
+          'doseGrams',
+          'yieldGrams',
+          'ratio',
+          'waterTempC',
+          'grindLevel',
+          'grinderClicks',
+          'actualTimeSec',
+          'targetTimeSec',
+          'balance',
+          'rating',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'loggedAt',
+          'methodId',
+          'methodName',
+          'recipeId',
+          'recipeName',
+          'beanId',
+          'coffeeName',
+          'doseGrams',
+          'yieldGrams',
+          'ratio',
+          'waterTempC',
+          'grindLevel',
+          'grinderClicks',
+          'actualTimeSec',
+          'targetTimeSec',
+          'balance',
+          'rating',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == logId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.loggedAt is string
+        && data.loggedAt.size() >= 10
+        && data.loggedAt.size() <= 40
+        && isValidMethodId(data.methodId)
+        && data.methodName is string
+        && data.methodName.size() >= 1
+        && data.methodName.size() <= 60
+        && data.recipeId is string
+        && data.recipeId.size() >= 1
+        && data.recipeId.size() <= 64
+        && data.recipeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.recipeName is string
+        && data.recipeName.size() >= 1
+        && data.recipeName.size() <= 100
+        && (!('beanId' in data) || (
+          data.beanId is string
+          && data.beanId.size() <= 128
+          && (data.beanId.size() == 0 || data.beanId.matches('^[a-zA-Z0-9_\\-]+$'))
+        ))
+        && data.coffeeName is string
+        && data.coffeeName.size() >= 1
+        && data.coffeeName.size() <= 140
+        && data.doseGrams is number
+        && data.doseGrams >= 1
+        && data.doseGrams <= 250
+        && data.yieldGrams is number
+        && data.yieldGrams >= 5
+        && data.yieldGrams <= 3000
+        && data.ratio is number
+        && data.ratio >= 0.5
+        && data.ratio <= 30
+        && data.waterTempC is number
+        && data.waterTempC >= 0
+        && data.waterTempC <= 100
+        && isValidGrindLevel(data.grindLevel)
+        && data.grinderClicks is number
+        && data.grinderClicks >= 0
+        && data.grinderClicks <= 200
+        && data.actualTimeSec is number
+        && data.actualTimeSec >= 1
+        && data.actualTimeSec <= 3600
+        && data.targetTimeSec is number
+        && data.targetTimeSec >= 1
+        && data.targetTimeSec <= 3600
+        && isValidBalance(data.balance)
+        && data.rating is number
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.notes is string
+        && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update workspace preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'lang',
+            'darkMode',
+            'theme',
+            'unitSystem',
+            'pinnedMethods',
+            'activeMethodId',
+            'activeRecipeId',
+            'activeBeanId',
+            'seededDefaults',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Subcollection: /users/{userId}/beans/{beanId} ---
+      match /beans/{beanId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(beanId)
+          && parentUserExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(beanId)
+          && isValidCoffeeBean(incoming(), userId, beanId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(beanId)
+          && isValidCoffeeBean(incoming(), userId, beanId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Edit bean details or archive/restore bean
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'roaster',
+              'origin',
+              'process',
+              'roast',
+              'tastingNotes',
+              'archived',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(beanId)
+          && parentUserExists(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/logs/{logId} ---
+      match /logs/{logId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && parentUserExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidBrewLog(incoming(), userId, logId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidBrewLog(incoming(), userId, logId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Edit tasting notes
+            incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && parentUserExists(userId);
+      }
+    }
+  }
+}

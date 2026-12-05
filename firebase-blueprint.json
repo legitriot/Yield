@@ -1,0 +1,296 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Cloud-synced barista workspace preferences and parent account document (PII-free).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated user UID matching the document ID."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "fa"],
+          "description": "Preferred UI language."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Legacy boolean kept in sync with theme === 'dark'."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "sepia", "dark", "pastel"],
+          "description": "Preferred visual color theme."
+        },
+        "unitSystem": {
+          "type": "string",
+          "enum": ["metric", "imperial"],
+          "description": "Preferred weight and temperature measurement system."
+        },
+        "pinnedMethods": {
+          "type": "array",
+          "description": "Up to 3 favorite brewing method IDs pinned on the Brew page."
+        },
+        "activeMethodId": {
+          "type": "string",
+          "enum": ["v60", "origami", "chemex", "pulsar", "espresso", "aeropress", "clever", "kalita", "french-press"],
+          "description": "Last selected brewing method."
+        },
+        "activeRecipeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Last selected brew recipe identifier."
+        },
+        "activeBeanId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Last selected coffee bean ID."
+        },
+        "seededDefaults": {
+          "type": "boolean",
+          "description": "Whether initial Xav Coffee Works starter beans and logs were seeded once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile settings were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile settings were last updated."
+        }
+      },
+      "required": ["ownerId", "lang", "darkMode", "seededDefaults", "createdAt", "updatedAt"]
+    },
+    "CoffeeBean": {
+      "title": "CoffeeBean",
+      "description": "A coffee bean bag stored in the user's cloud shelf.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique bean document identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated owner UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Coffee bean name."
+        },
+        "roaster": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Coffee roaster name."
+        },
+        "origin": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Origin, variety, and elevation metadata."
+        },
+        "process": {
+          "type": "string",
+          "enum": ["washed", "natural", "honey", "anaerobic"],
+          "description": "Green coffee processing method."
+        },
+        "roast": {
+          "type": "string",
+          "enum": ["light", "medium", "dark"],
+          "description": "Roast level."
+        },
+        "tastingNotes": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Comma-separated flavor and tasting notes."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Whether the coffee bean bag is archived out of active rotation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when bean was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when bean was updated."
+        }
+      },
+      "required": ["id", "ownerId", "name", "roaster", "origin", "process", "roast", "tastingNotes", "createdAt", "updatedAt"]
+    },
+    "BrewLogEntry": {
+      "title": "BrewLogEntry",
+      "description": "A logged barista brew session with recipe parameters, timing, rating, and dial-in notes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique log document identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated owner UID."
+        },
+        "loggedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO timestamp of when the brew took place."
+        },
+        "methodId": {
+          "type": "string",
+          "enum": ["v60", "origami", "chemex", "pulsar", "espresso", "aeropress", "clever", "kalita", "french-press"],
+          "description": "Brewing method identifier."
+        },
+        "methodName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Human-readable brewing method label."
+        },
+        "recipeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Brew recipe identifier."
+        },
+        "recipeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Brew recipe display name."
+        },
+        "beanId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional associated coffee bean ID."
+        },
+        "coffeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Coffee bean name recorded for this cup."
+        },
+        "doseGrams": {
+          "type": "number",
+          "description": "Dry coffee dose in grams (1–250)."
+        },
+        "yieldGrams": {
+          "type": "number",
+          "description": "Actual beverage or water weight in grams (5–3000)."
+        },
+        "ratio": {
+          "type": "number",
+          "description": "Recorded brew ratio (0.5–30)."
+        },
+        "waterTempC": {
+          "type": "number",
+          "description": "Water temperature in Celsius (0–100)."
+        },
+        "grindLevel": {
+          "type": "string",
+          "enum": ["extra-fine", "fine", "medium-fine", "medium", "medium-coarse", "coarse"],
+          "description": "Grind size tier."
+        },
+        "grinderClicks": {
+          "type": "number",
+          "description": "Grinder click setting (0–200)."
+        },
+        "actualTimeSec": {
+          "type": "number",
+          "description": "Actual total brew duration in seconds (1–3600)."
+        },
+        "targetTimeSec": {
+          "type": "number",
+          "description": "Recipe target duration in seconds (1–3600)."
+        },
+        "balance": {
+          "type": "string",
+          "enum": ["under", "balanced", "over"],
+          "description": "Sensory extraction balance."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Cup quality rating from 1 to 5."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Barista tasting and dial-in adjustment notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when log document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when log document was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "loggedAt",
+        "methodId",
+        "methodName",
+        "recipeId",
+        "recipeName",
+        "coffeeName",
+        "doseGrams",
+        "yieldGrams",
+        "ratio",
+        "waterTempC",
+        "grindLevel",
+        "grinderClicks",
+        "actualTimeSec",
+        "targetTimeSec",
+        "balance",
+        "rating",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user workspace preferences and parent document gating subcollections."
+    },
+    "/users/{userId}/beans/{beanId}": {
+      "schema": { "$ref": "#/entities/CoffeeBean" },
+      "description": "User's private coffee bean shelf."
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/BrewLogEntry" },
+      "description": "User's private dial-in brew journal logs."
+    }
+  }
+}

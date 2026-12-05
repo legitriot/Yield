@@ -1,0 +1,575 @@
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { GoogleAuthProvider, getAuth } from 'firebase/auth';
+import {
+  Firestore,
+  Unsubscribe,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  BeanProcess,
+  BeanRoast,
+  BrewLogEntry,
+  BrewMethodId,
+  CoffeeBean,
+  ExtractionBalance,
+  GrindLevelId,
+  Language,
+  ThemeMode,
+  UnitSystem,
+} from '../types/brew';
+
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+
+function createFirestoreDb(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreDb();
+export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function isTransientNetworkError(error: unknown): boolean {
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    msg.includes('unavailable') ||
+    msg.includes('client is offline') ||
+    msg.includes('could not reach cloud firestore') ||
+    msg.includes('network-request-failed')
+  );
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+void testConnection();
+
+// --- Blueprint-Synchronized Sanitization Constants (verbatim from firebase-blueprint.json) ---
+const ID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
+const VALID_METHODS = new Set<BrewMethodId>([
+  'v60',
+  'origami',
+  'chemex',
+  'pulsar',
+  'espresso',
+  'aeropress',
+  'clever',
+  'kalita',
+  'french-press',
+]);
+const VALID_THEMES = new Set<ThemeMode>(['light', 'sepia', 'dark', 'pastel']);
+const VALID_UNITS = new Set<UnitSystem>(['metric', 'imperial']);
+const VALID_GRINDS = new Set<GrindLevelId>([
+  'extra-fine',
+  'fine',
+  'medium-fine',
+  'medium',
+  'medium-coarse',
+  'coarse',
+]);
+const VALID_PROCESSES = new Set<BeanProcess>(['washed', 'natural', 'honey', 'anaerobic']);
+const VALID_ROASTS = new Set<BeanRoast>(['light', 'medium', 'dark']);
+const VALID_BALANCES = new Set<ExtractionBalance>(['under', 'balanced', 'over']);
+
+export const DEFAULT_PINNED_METHODS: BrewMethodId[] = ['v60', 'espresso', 'clever'];
+
+function sanitizePinnedMethods(raw: unknown): BrewMethodId[] {
+  if (!Array.isArray(raw)) return DEFAULT_PINNED_METHODS;
+  const unique: BrewMethodId[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && VALID_METHODS.has(item as BrewMethodId)) {
+      const m = item as BrewMethodId;
+      if (!unique.includes(m)) unique.push(m);
+      if (unique.length === 3) break;
+    }
+  }
+  return unique.length > 0 ? unique : DEFAULT_PINNED_METHODS;
+}
+
+function sanitizeId(raw: string, fallbackPrefix: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 128);
+  if (cleaned.length >= 1 && ID_PATTERN.test(cleaned)) {
+    return cleaned;
+  }
+  return `${fallbackPrefix}-${Date.now()}`;
+}
+
+function clampString(value: string, maxLength: number, fallback = ''): string {
+  const trimmed = value.trim().slice(0, maxLength);
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+export interface UserCloudPreferences {
+  lang: Language;
+  theme: ThemeMode;
+  unitSystem: UnitSystem;
+  pinnedMethods: BrewMethodId[];
+  activeMethodId?: BrewMethodId;
+  activeRecipeId?: string;
+  activeBeanId?: string;
+  seededDefaults: boolean;
+}
+
+export async function ensureUserWorkspaceAndSeed(
+  uid: string,
+  initialPrefs: {
+    lang: Language;
+    theme: ThemeMode;
+    unitSystem: UnitSystem;
+    pinnedMethods: BrewMethodId[];
+    activeMethodId: BrewMethodId;
+    activeRecipeId: string;
+    activeBeanId: string;
+  },
+  seedBeans: CoffeeBean[],
+  seedLogs: BrewLogEntry[]
+): Promise<void> {
+  const userPath = `users/${uid}`;
+  const userRef = doc(db, 'users', uid);
+
+  let needsSeed = false;
+
+  try {
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      const safeTheme: ThemeMode = VALID_THEMES.has(initialPrefs.theme)
+        ? initialPrefs.theme
+        : 'light';
+      await setDoc(userRef, {
+        ownerId: uid,
+        lang: initialPrefs.lang === 'fa' ? 'fa' : 'en',
+        darkMode: safeTheme === 'dark',
+        theme: safeTheme,
+        unitSystem: VALID_UNITS.has(initialPrefs.unitSystem) ? initialPrefs.unitSystem : 'metric',
+        pinnedMethods: sanitizePinnedMethods(initialPrefs.pinnedMethods),
+        activeMethodId: VALID_METHODS.has(initialPrefs.activeMethodId)
+          ? initialPrefs.activeMethodId
+          : 'v60',
+        activeRecipeId: sanitizeId(initialPrefs.activeRecipeId, 'v60-hoffmann-1cup').slice(0, 64),
+        activeBeanId: initialPrefs.activeBeanId
+          ? sanitizeId(initialPrefs.activeBeanId, 'bean')
+          : '',
+        seededDefaults: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      needsSeed = true;
+    } else {
+      const data = snap.data();
+      needsSeed = data?.seededDefaults !== true;
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, userPath);
+  }
+
+  if (needsSeed) {
+    // Parent document /users/{uid} now exists (Master Gate satisfied)
+    for (const bean of seedBeans) {
+      await saveBeanToCloud(uid, bean);
+    }
+    for (const entry of seedLogs) {
+      await saveBrewLogToCloud(uid, entry);
+    }
+    try {
+      await updateDoc(userRef, {
+        seededDefaults: true,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, userPath);
+    }
+  }
+}
+
+export function subscribeUserPreferences(
+  uid: string,
+  onData: (prefs: UserCloudPreferences | null) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `users/${uid}`;
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onData(null);
+        return;
+      }
+      const data = snapshot.data();
+      const resolvedTheme: ThemeMode = VALID_THEMES.has(data.theme)
+        ? data.theme
+        : data.darkMode === true
+          ? 'dark'
+          : 'light';
+      onData({
+        lang: data.lang === 'fa' ? 'fa' : 'en',
+        theme: resolvedTheme,
+        unitSystem: VALID_UNITS.has(data.unitSystem) ? data.unitSystem : 'metric',
+        pinnedMethods: sanitizePinnedMethods(data.pinnedMethods),
+        activeMethodId: VALID_METHODS.has(data.activeMethodId) ? data.activeMethodId : undefined,
+        activeRecipeId: typeof data.activeRecipeId === 'string' ? data.activeRecipeId : undefined,
+        activeBeanId: typeof data.activeBeanId === 'string' ? data.activeBeanId : undefined,
+        seededDefaults: Boolean(data.seededDefaults),
+      });
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeUserBeans(
+  uid: string,
+  onData: (beans: CoffeeBean[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `users/${uid}/beans`;
+  const q = query(collection(db, 'users', uid, 'beans'), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: Array<{ bean: CoffeeBean; sortMs: number }> = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        const tsMs =
+          typeof d.createdAt?.toMillis === 'function' ? d.createdAt.toMillis() : Date.now();
+        items.push({
+          sortMs: tsMs,
+          bean: {
+            id: typeof d.id === 'string' ? d.id : docSnap.id,
+            name: typeof d.name === 'string' ? d.name : 'Unnamed Coffee',
+            roaster: typeof d.roaster === 'string' ? d.roaster : '',
+            origin: typeof d.origin === 'string' ? d.origin : '',
+            process: VALID_PROCESSES.has(d.process) ? d.process : 'washed',
+            roast: VALID_ROASTS.has(d.roast) ? d.roast : 'medium',
+            tastingNotes: typeof d.tastingNotes === 'string' ? d.tastingNotes : '',
+            archived: d.archived === true,
+          },
+        });
+      });
+      items.sort((a, b) => b.sortMs - a.sortMs);
+      onData(items.map((item) => item.bean));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeUserLogs(
+  uid: string,
+  onData: (logs: BrewLogEntry[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `users/${uid}/logs`;
+  const q = query(collection(db, 'users', uid, 'logs'), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const entries: BrewLogEntry[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (!VALID_METHODS.has(d.methodId)) return;
+        entries.push({
+          id: typeof d.id === 'string' ? d.id : docSnap.id,
+          createdAt: typeof d.loggedAt === 'string' ? d.loggedAt : new Date().toISOString(),
+          methodId: d.methodId,
+          methodName: typeof d.methodName === 'string' ? d.methodName : d.methodId,
+          recipeId: typeof d.recipeId === 'string' ? d.recipeId : 'v60-hoffmann-1cup',
+          recipeName: typeof d.recipeName === 'string' ? d.recipeName : 'Brew Recipe',
+          beanId: typeof d.beanId === 'string' && d.beanId.length > 0 ? d.beanId : undefined,
+          coffeeName: typeof d.coffeeName === 'string' ? d.coffeeName : 'Single Origin',
+          doseGrams: typeof d.doseGrams === 'number' ? d.doseGrams : 15,
+          yieldGrams: typeof d.yieldGrams === 'number' ? d.yieldGrams : 240,
+          ratio: typeof d.ratio === 'number' ? d.ratio : 16,
+          waterTempC: typeof d.waterTempC === 'number' ? d.waterTempC : 93,
+          grindLevel: VALID_GRINDS.has(d.grindLevel) ? d.grindLevel : 'medium-fine',
+          grinderClicks: typeof d.grinderClicks === 'number' ? d.grinderClicks : 21,
+          actualTimeSec: typeof d.actualTimeSec === 'number' ? d.actualTimeSec : 180,
+          targetTimeSec: typeof d.targetTimeSec === 'number' ? d.targetTimeSec : 180,
+          balance: VALID_BALANCES.has(d.balance) ? d.balance : 'balanced',
+          rating: typeof d.rating === 'number' ? d.rating : 4,
+          notes: typeof d.notes === 'string' ? d.notes : '',
+        });
+      });
+      entries.sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      onData(entries);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function updateUserPreferencesInCloud(
+  uid: string,
+  partial: Partial<Omit<UserCloudPreferences, 'seededDefaults'>>
+): Promise<void> {
+  const path = `users/${uid}`;
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (partial.lang === 'en' || partial.lang === 'fa') {
+    payload.lang = partial.lang;
+  }
+  if (partial.theme && VALID_THEMES.has(partial.theme)) {
+    payload.theme = partial.theme;
+    payload.darkMode = partial.theme === 'dark';
+  }
+  if (partial.unitSystem === 'metric' || partial.unitSystem === 'imperial') {
+    payload.unitSystem = partial.unitSystem;
+  }
+  if (Array.isArray(partial.pinnedMethods)) {
+    payload.pinnedMethods = sanitizePinnedMethods(partial.pinnedMethods);
+  }
+  if (partial.activeMethodId && VALID_METHODS.has(partial.activeMethodId)) {
+    payload.activeMethodId = partial.activeMethodId;
+  }
+  if (typeof partial.activeRecipeId === 'string' && partial.activeRecipeId.length > 0) {
+    payload.activeRecipeId = sanitizeId(partial.activeRecipeId, 'recipe').slice(0, 64);
+  }
+  if (typeof partial.activeBeanId === 'string') {
+    payload.activeBeanId =
+      partial.activeBeanId.length > 0 ? sanitizeId(partial.activeBeanId, 'bean') : '';
+  }
+
+  try {
+    await updateDoc(doc(db, 'users', uid), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveBeanToCloud(uid: string, bean: CoffeeBean): Promise<void> {
+  const safeId = sanitizeId(bean.id, 'bean');
+  const path = `users/${uid}/beans/${safeId}`;
+  const payload = {
+    id: safeId,
+    ownerId: uid,
+    name: clampString(bean.name, 120, 'Single Origin'),
+    roaster: clampString(bean.roaster, 100),
+    origin: clampString(bean.origin, 120),
+    process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
+    roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
+    tastingNotes: clampString(bean.tastingNotes, 240),
+    archived: Boolean(bean.archived),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'users', uid, 'beans', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateBeanInCloud(uid: string, bean: CoffeeBean): Promise<void> {
+  const safeId = sanitizeId(bean.id, 'bean');
+  const path = `users/${uid}/beans/${safeId}`;
+  const payload = {
+    name: clampString(bean.name, 120, 'Single Origin'),
+    roaster: clampString(bean.roaster, 100),
+    origin: clampString(bean.origin, 120),
+    process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
+    roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
+    tastingNotes: clampString(bean.tastingNotes, 240),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'beans', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function setBeanArchivedInCloud(
+  uid: string,
+  beanId: string,
+  archived: boolean
+): Promise<void> {
+  const safeId = sanitizeId(beanId, 'bean');
+  const path = `users/${uid}/beans/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'beans', safeId), {
+      archived: Boolean(archived),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteBeanFromCloud(uid: string, beanId: string): Promise<void> {
+  const safeId = sanitizeId(beanId, 'bean');
+  const path = `users/${uid}/beans/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'beans', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function saveBrewLogToCloud(uid: string, entry: BrewLogEntry): Promise<void> {
+  const safeId = sanitizeId(entry.id, 'brew');
+  const path = `users/${uid}/logs/${safeId}`;
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    ownerId: uid,
+    loggedAt: clampString(entry.createdAt, 40, new Date().toISOString()),
+    methodId: VALID_METHODS.has(entry.methodId) ? entry.methodId : 'v60',
+    methodName: clampString(entry.methodName, 60, 'V60'),
+    recipeId: sanitizeId(entry.recipeId, 'recipe').slice(0, 64),
+    recipeName: clampString(entry.recipeName, 100, 'Brew Recipe'),
+    coffeeName: clampString(entry.coffeeName, 140, 'Single Origin'),
+    doseGrams: clampNumber(entry.doseGrams, 1, 250),
+    yieldGrams: clampNumber(entry.yieldGrams, 5, 3000),
+    ratio: clampNumber(entry.ratio, 0.5, 30),
+    waterTempC: clampNumber(entry.waterTempC, 0, 100),
+    grindLevel: VALID_GRINDS.has(entry.grindLevel) ? entry.grindLevel : 'medium-fine',
+    grinderClicks: clampNumber(entry.grinderClicks, 0, 200),
+    actualTimeSec: clampNumber(entry.actualTimeSec, 1, 3600),
+    targetTimeSec: clampNumber(entry.targetTimeSec, 1, 3600),
+    balance: VALID_BALANCES.has(entry.balance) ? entry.balance : 'balanced',
+    rating: clampNumber(Math.round(entry.rating), 1, 5),
+    notes: clampString(entry.notes, 2000),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (entry.beanId && entry.beanId.trim().length > 0) {
+    payload.beanId = sanitizeId(entry.beanId, 'bean');
+  }
+
+  try {
+    await setDoc(doc(db, 'users', uid, 'logs', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateBrewLogNotesInCloud(
+  uid: string,
+  logId: string,
+  notes: string
+): Promise<void> {
+  const safeId = sanitizeId(logId, 'brew');
+  const path = `users/${uid}/logs/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'logs', safeId), {
+      notes: clampString(notes, 2000),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteBrewLogFromCloud(uid: string, logId: string): Promise<void> {
+  const safeId = sanitizeId(logId, 'brew');
+  const path = `users/${uid}/logs/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'logs', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

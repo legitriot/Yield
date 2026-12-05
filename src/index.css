@@ -1,0 +1,224 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant sepia (&:where(.sepia, .sepia *));
+@custom-variant pastel (&:where(.pastel, .pastel *));
+
+@font-face {
+  font-family: "B Zar";
+  src:
+    local("B Zar"),
+    local("BZar"),
+    local("XB Zar"),
+    url("https://cdn.jsdelivr.net/gh/intuxicated/css-persian@master/fonts/BZar.woff") format("woff"),
+    url("https://cdn.jsdelivr.net/gh/intuxicated/css-persian@master/fonts/BZar.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+
+@theme inline {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-fa: "DM Sans", "B Zar", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: var(--yield-bg);
+  --color-surface: var(--yield-surface);
+  --color-surface-muted: var(--yield-surface-muted);
+  --color-line: var(--yield-line);
+  --color-line-strong: var(--yield-line-strong);
+  --color-ink: var(--yield-ink);
+  --color-ink-muted: var(--yield-ink-muted);
+  --color-accent: var(--yield-accent);
+  --color-accent-ink: var(--yield-accent-ink);
+  --color-accent-soft: var(--yield-accent-soft);
+  --color-deck: var(--yield-deck);
+  --color-deck-ink: var(--yield-deck-ink);
+  --color-deck-muted: var(--yield-deck-muted);
+  --color-deck-line: var(--yield-deck-line);
+  --color-deck-cta: var(--yield-deck-cta);
+  --color-deck-cta-ink: var(--yield-deck-cta-ink);
+}
+
+@layer base {
+  /* Light Theme — strictly #000000, #222222, #C6C6C6, #FFFFFF (background) */
+  :root {
+    --yield-bg: #ffffff;
+    --yield-surface: #ffffff;
+    --yield-surface-muted: #c6c6c6;
+    --yield-line: #c6c6c6;
+    --yield-line-strong: #222222;
+    --yield-ink: #000000;
+    --yield-ink-muted: #222222;
+    --yield-accent: #000000;
+    --yield-accent-ink: #ffffff;
+    --yield-accent-soft: #c6c6c6;
+    --yield-deck: #000000;
+    --yield-deck-ink: #ffffff;
+    --yield-deck-muted: #c6c6c6;
+    --yield-deck-line: #222222;
+    --yield-deck-cta: #ffffff;
+    --yield-deck-cta-ink: #000000;
+
+    --chart-line: #000000;
+    --chart-target: #222222;
+    --chart-grid: #c6c6c6;
+    --chart-axis: #222222;
+    --chart-dot-bg: #ffffff;
+  }
+
+  /* Dark Theme — strictly #FFFFFF, #C6C6C6, #222222, #000000 (background) */
+  .dark {
+    --yield-bg: #000000;
+    --yield-surface: #000000;
+    --yield-surface-muted: #222222;
+    --yield-line: #222222;
+    --yield-line-strong: #c6c6c6;
+    --yield-ink: #ffffff;
+    --yield-ink-muted: #c6c6c6;
+    --yield-accent: #ffffff;
+    --yield-accent-ink: #000000;
+    --yield-accent-soft: #222222;
+    --yield-deck: #222222;
+    --yield-deck-ink: #ffffff;
+    --yield-deck-muted: #c6c6c6;
+    --yield-deck-line: #000000;
+    --yield-deck-cta: #ffffff;
+    --yield-deck-cta-ink: #000000;
+
+    --chart-line: #ffffff;
+    --chart-target: #c6c6c6;
+    --chart-grid: #222222;
+    --chart-axis: #c6c6c6;
+    --chart-dot-bg: #000000;
+  }
+
+  /* Sepia Theme — strictly #FFFFFF, #302500, #A75402, #FFECBF (background) */
+  .sepia {
+    --yield-bg: #ffecbf;
+    --yield-surface: #ffffff;
+    --yield-surface-muted: #ffecbf;
+    --yield-line: #a75402;
+    --yield-line-strong: #302500;
+    --yield-ink: #302500;
+    --yield-ink-muted: #302500;
+    --yield-accent: #a75402;
+    --yield-accent-ink: #ffffff;
+    --yield-accent-soft: #ffecbf;
+    --yield-deck: #302500;
+    --yield-deck-ink: #ffffff;
+    --yield-deck-muted: #ffecbf;
+    --yield-deck-line: #a75402;
+    --yield-deck-cta: #a75402;
+    --yield-deck-cta-ink: #ffffff;
+
+    --chart-line: #a75402;
+    --chart-target: #302500;
+    --chart-grid: #a75402;
+    --chart-axis: #302500;
+    --chart-dot-bg: #ffffff;
+  }
+
+  /* Pastel Theme — strictly #FFF5F5 (background), #F7D6D0, #E2B4BD, #4A4A4A */
+  .pastel {
+    --yield-bg: #fff5f5;
+    --yield-surface: #fff5f5;
+    --yield-surface-muted: #f7d6d0;
+    --yield-line: #e2b4bd;
+    --yield-line-strong: #4a4a4a;
+    --yield-ink: #4a4a4a;
+    --yield-ink-muted: #4a4a4a;
+    --yield-accent: #4a4a4a;
+    --yield-accent-ink: #fff5f5;
+    --yield-accent-soft: #f7d6d0;
+    --yield-deck: #4a4a4a;
+    --yield-deck-ink: #fff5f5;
+    --yield-deck-muted: #f7d6d0;
+    --yield-deck-line: #e2b4bd;
+    --yield-deck-cta: #e2b4bd;
+    --yield-deck-cta-ink: #4a4a4a;
+
+    --chart-line: #4a4a4a;
+    --chart-target: #e2b4bd;
+    --chart-grid: #e2b4bd;
+    --chart-axis: #4a4a4a;
+    --chart-dot-bg: #fff5f5;
+  }
+
+  /* Restore WCAG-compliant muted typographic hierarchy & distinct placeholders strictly within each 4-color palette */
+  :root .text-ink-muted {
+    opacity: 0.78;
+  }
+
+  .sepia .text-ink-muted {
+    opacity: 0.76;
+  }
+
+  .pastel .text-ink-muted {
+    opacity: 0.74;
+  }
+
+  .dark .text-ink-muted {
+    opacity: 0.85;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 0.55;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--yield-bg);
+    color: var(--yield-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html[lang="fa"] {
+    font-family: var(--font-fa);
+    --font-sans: var(--font-fa);
+    font-size: 18px;
+    line-height: 1.6;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    outline-color: var(--yield-accent);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--yield-accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Safe area bottom padding for Android gesture navigation bars */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Subtle horizontal scroll concealment for touch bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
