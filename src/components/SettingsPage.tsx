@@ -6,6 +6,7 @@ import {
   Cloud,
   Languages,
   LogOut,
+  Monitor,
   Pin,
   Ruler,
   SunMoon,
@@ -36,9 +37,9 @@ const THEME_OPTIONS: Array<{
   id: ThemeMode;
   swatches: [string, string, string, string];
 }> = [
+  { id: 'system', swatches: ['#FFFFFF', '#C6C6C6', '#222222', '#000000'] },
   { id: 'light', swatches: ['#FFFFFF', '#C6C6C6', '#222222', '#000000'] },
   { id: 'dark', swatches: ['#000000', '#222222', '#C6C6C6', '#FFFFFF'] },
-  { id: 'sepia', swatches: ['#FFECBF', '#A75402', '#302500', '#FFFFFF'] },
   { id: 'pastel', swatches: ['#FFF5F5', '#F7D6D0', '#E2B4BD', '#4A4A4A'] },
 ];
 
@@ -63,9 +64,9 @@ export function SettingsPage({
   const isAtPinLimit = pinnedMethods.length >= 3;
 
   const themeLabels: Record<ThemeMode, { title: string; desc: string }> = {
+    system: { title: t.themeSystem, desc: t.themeSystemDesc },
     light: { title: t.themeLight, desc: t.themeLightDesc },
     dark: { title: t.themeDark, desc: t.themeDarkDesc },
-    sepia: { title: t.themeSepia, desc: t.themeSepiaDesc },
     pastel: { title: t.themePastel, desc: t.themePastelDesc },
   };
 
@@ -154,7 +155,7 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* 2. Theme Selection (Light, Sepia, Dark) */}
+      {/* 2. Theme Selection (System, Light, Dark, Pastel) */}
       <section aria-labelledby="settings-theme" className="pt-6 border-t border-line space-y-3">
         <div className="flex items-center gap-2">
           <SunMoon className="w-4 h-4 text-accent" />
@@ -185,16 +186,28 @@ export function SettingsPage({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  {/* Tactile 3-dot palette swatch */}
-                  <div className="flex items-center -space-x-1.5" dir="ltr" aria-hidden="true">
-                    {opt.swatches.map((hex) => (
+                  {opt.id === 'system' ? (
+                    <div className="flex items-center gap-2" dir="ltr" aria-hidden="true">
                       <span
-                        key={hex}
                         className="w-5 h-5 rounded-full border border-black/15"
-                        style={{ backgroundColor: hex }}
+                        style={{
+                          background: 'linear-gradient(90deg, #FFFFFF 50%, #000000 50%)',
+                        }}
                       />
-                    ))}
-                  </div>
+                      <Monitor className="w-4 h-4 text-ink-muted" />
+                    </div>
+                  ) : (
+                    /* Tactile 4-dot palette swatch */
+                    <div className="flex items-center -space-x-1.5" dir="ltr" aria-hidden="true">
+                      {opt.swatches.map((hex) => (
+                        <span
+                          key={hex}
+                          className="w-5 h-5 rounded-full border border-black/15"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                  )}
                   {isSelected && <Check className="w-4 h-4 text-accent shrink-0" />}
                 </div>
 

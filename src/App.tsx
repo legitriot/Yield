@@ -57,10 +57,9 @@ import { loadGuestWorkspace, saveGuestWorkspace } from './utils/storage';
 
 type ActiveTab = 'journal' | 'brew' | 'settings';
 
-const THEME_META_COLORS: Record<ThemeMode, string> = {
+const THEME_META_COLORS: Record<Exclude<ThemeMode, 'system'>, string> = {
   light: '#ffffff',
   dark: '#000000',
-  sepia: '#ffecbf',
   pastel: '#fff5f5',
 };
 
@@ -89,9 +88,14 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('brew');
   const [theme, setTheme] = useState<ThemeMode>(
-    initialGuest?.theme && ['light', 'dark', 'sepia', 'pastel'].includes(initialGuest.theme)
+    initialGuest?.theme && ['light', 'dark', 'pastel', 'system'].includes(initialGuest.theme)
       ? initialGuest.theme
       : 'light'
+  );
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
   );
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(
     initialGuest?.unitSystem === 'imperial' ? 'imperial' : 'metric'
@@ -214,6 +218,7 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !user) return;
     let cancelled = false;
+    let retryTimer: number | null = null;
 
     const initWorkspace = async () => {
       try {
@@ -235,7 +240,17 @@ export default function App() {
           setWorkspaceReadyUid(user.uid);
         }
       } catch (err) {
-        if (!cancelled && !isTransientNetworkError(err)) {
+        if (cancelled) return;
+        if (isTransientNetworkError(err)) {
+          if (retryTimer !== null) {
+            window.clearTimeout(retryTimer);
+          }
+          retryTimer = window.setTimeout(() => {
+            if (!cancelled) {
+              void initWorkspace();
+            }
+          }, 4000);
+        } else {
           setCloudError(err instanceof Error ? err : new Error(String(err)));
         }
       }
@@ -250,6 +265,9 @@ export default function App() {
     window.addEventListener('online', handleOnline);
     return () => {
       cancelled = true;
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+      }
       window.removeEventListener('online', handleOnline);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,22 +356,34 @@ export default function App() {
     root.setAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
   }, [lang]);
 
-  // Sync Light / Dark / Sepia / Pastel theme classes and theme-color meta tag
+  // Track OS/device color scheme for 'system' theme adaptation
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = (e?: MediaQueryListEvent) => {
+      setSystemPrefersDark(e ? e.matches : mql.matches);
+    };
+    update();
+    mql.addEventListener('change', update);
+    return () => mql.removeEventListener('change', update);
+  }, []);
+
+  // Sync Light / Dark / Pastel / System theme classes and theme-color meta tag
+  useEffect(() => {
+    const resolvedTheme: Exclude<ThemeMode, 'system'> =
+      theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : theme;
     const root = document.documentElement;
-    root.classList.remove('dark', 'sepia', 'pastel');
-    if (theme === 'dark') {
+    root.classList.remove('dark', 'pastel');
+    if (resolvedTheme === 'dark') {
       root.classList.add('dark');
-    } else if (theme === 'sepia') {
-      root.classList.add('sepia');
-    } else if (theme === 'pastel') {
+    } else if (resolvedTheme === 'pastel') {
       root.classList.add('pastel');
     }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', THEME_META_COLORS[theme]);
+      meta.setAttribute('content', THEME_META_COLORS[resolvedTheme]);
     }
-  }, [theme]);
+  }, [theme, systemPrefersDark]);
 
   // Auto-dismiss feedback toast
   useEffect(() => {
@@ -791,14 +821,22 @@ export default function App() {
       {/* Top Bar — Clean 3-Zone Contract: Wordmark, Unified Nav Tabs (Journal · Brew · + Log), Top-Right Settings Icon */}
       <header className="border-b border-line bg-surface">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-6">
-          {/* Zone 1: Brand Wordmark ("Yield.") with warm copper dot */}
+          {/* Zone 1: Brand Wordmark ("Yield.") with app favicon on the left */}
           <button
             type="button"
             onClick={() => navigateToTab('brew')}
             dir="ltr"
-            className="text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Yield<span className="text-accent">.</span>
+            <img
+              src={`${import.meta.env.BASE_URL}favicon.ico`}
+              alt=""
+              aria-hidden="true"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-md object-contain shrink-0"
+            />
+            <span>
+              Yield<span className="text-accent">.</span>
+            </span>
           </button>
 
           {/* Zone 2: Desktop Primary Nav Tabs — Journal & Brew */}

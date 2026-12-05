@@ -122,7 +122,7 @@ service cloud.firestore {
         && data.lang is string
         && data.lang in ['en', 'fa']
         && data.darkMode is bool
-        && (!('theme' in data) || (data.theme is string && data.theme in ['light', 'sepia', 'dark', 'pastel']))
+        && (!('theme' in data) || (data.theme is string && data.theme in ['light', 'dark', 'pastel', 'system']))
         && (!('unitSystem' in data) || (data.unitSystem is string && data.unitSystem in ['metric', 'imperial']))
         && (!('pinnedMethods' in data) || isValidPinnedMethods(data.pinnedMethods))
         && data.seededDefaults is bool

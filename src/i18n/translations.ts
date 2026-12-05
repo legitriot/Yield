@@ -175,8 +175,8 @@ export interface Translations {
   appearanceSection: string;
   themeLight: string;
   themeLightDesc: string;
-  themeSepia: string;
-  themeSepiaDesc: string;
+  themeSystem: string;
+  themeSystemDesc: string;
   themeDark: string;
   themeDarkDesc: string;
   themePastel: string;
@@ -270,7 +270,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     roasterLabel: 'Roaster',
     roasterPlaceholder: 'e.g. Xav Coffee Works',
     originLabel: 'Origin / Region',
-    originPlaceholder: 'e.g. Guji Wamena, Ethiopia',
+    originPlaceholder: 'e.g. Huila, Colombia',
     processLabel: 'Process',
     roastLabel: 'Roast Level',
     tastingNotesLabel: 'Tasting Notes',
@@ -337,7 +337,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     logModalTitle: 'Log Brew',
     coffeeBeanField: 'Coffee Bean',
     customCoffeeOption: 'Custom entry...',
-    customCoffeePlaceholder: 'e.g. Ethiopia Guji · Washed',
+    customCoffeePlaceholder: 'e.g. Colombia Huila · Washed',
     actualWaterLabel: 'Actual Water (g)',
     actualYieldLabel: 'Actual Yield (g)',
     brewTimeField: 'Brew Time (MM:SS)',
@@ -427,7 +427,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       aeropress: { name: 'AeroPress', shortName: 'AeroPress', category: 'Immersion & Air' },
       clever: { name: 'Clever', shortName: 'Clever', category: 'Steep & Release' },
       kalita: { name: 'Kalita Wave', shortName: 'Kalita', category: 'Flat-Bottom Drip' },
-      'french-press': { name: 'French Press', shortName: 'Press', category: 'Full Immersion' },
+      'french-press': { name: 'French Press', shortName: 'French Press', category: 'Full Immersion' },
     },
     grindNames: {
       'extra-fine': { label: 'Extra Fine', shortLabel: 'Ex-Fine' },
@@ -453,8 +453,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     appearanceSection: 'Theme',
     themeLight: 'Light',
     themeLightDesc: 'Pure white & black monochrome',
-    themeSepia: 'Sepia',
-    themeSepiaDesc: 'Warm amber parchment & dark roast',
+    themeSystem: 'System',
+    themeSystemDesc: 'Adapts automatically to your device setting',
     themeDark: 'Dark',
     themeDarkDesc: 'Pure black & white monochrome',
     themePastel: 'Pastel',
@@ -543,7 +543,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     roasterLabel: 'رستر',
     roasterPlaceholder: 'مثلاً زاو کافی ورکس',
     originLabel: 'خاستگاه / منطقه',
-    originPlaceholder: 'مثلاً گوجی وامنا، اتیوپی',
+    originPlaceholder: 'مثلاً اویلا، کلمبیا',
     processLabel: 'فرآوری',
     roastLabel: 'درجه رُست',
     tastingNotesLabel: 'یادداشت‌های طعمی',
@@ -610,7 +610,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     logModalTitle: 'ثبت دم‌آوری',
     coffeeBeanField: 'دانه قهوه',
     customCoffeeOption: 'ورود دستی نام قهوه...',
-    customCoffeePlaceholder: 'مثلاً اتیوپی گوجی · شسته',
+    customCoffeePlaceholder: 'مثلاً کلمبیا اویلا · شسته',
     actualWaterLabel: 'وزن آب واقعی (گرم)',
     actualYieldLabel: 'خروجی واقعی (گرم)',
     brewTimeField: 'زمان دم‌آوری (MM:SS)',
@@ -724,8 +724,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     appearanceSection: 'پوسته نمایش',
     themeLight: 'روشن',
     themeLightDesc: 'سفید و مشکی خالص',
-    themeSepia: 'سپیا',
-    themeSepiaDesc: 'کاغذ گرم کهربایی و قهوه‌ای تیره',
+    themeSystem: 'هماهنگ با دستگاه',
+    themeSystemDesc: 'تغییر خودکار بر اساس تنظیم دستگاه شما',
     themeDark: 'تاریک',
     themeDarkDesc: 'مشکی و سفید خالص',
     themePastel: 'پاستلی',

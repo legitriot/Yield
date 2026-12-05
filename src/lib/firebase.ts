@@ -38,7 +38,8 @@ function createFirestoreDb(): Firestore {
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
+        experimentalAutoDetectLongPolling: true,
+        ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId
     );
@@ -114,11 +115,21 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    window.addEventListener(
+      'online',
+      () => {
+        void testConnection();
+      },
+      { once: true }
+    );
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      console.warn('Firestore connection check: backend currently unreachable (offline mode).');
     }
   }
 }
@@ -137,7 +148,7 @@ const VALID_METHODS = new Set<BrewMethodId>([
   'kalita',
   'french-press',
 ]);
-const VALID_THEMES = new Set<ThemeMode>(['light', 'sepia', 'dark', 'pastel']);
+const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'pastel', 'system']);
 const VALID_UNITS = new Set<UnitSystem>(['metric', 'imperial']);
 const VALID_GRINDS = new Set<GrindLevelId>([
   'extra-fine',

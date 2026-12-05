@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-@custom-variant sepia (&:where(.sepia, .sepia *));
 @custom-variant pastel (&:where(.pastel, .pastel *));
 
 @font-face {
@@ -93,32 +92,6 @@
     --chart-dot-bg: #000000;
   }
 
-  /* Sepia Theme — strictly #FFFFFF, #302500, #A75402, #FFECBF (background) */
-  .sepia {
-    --yield-bg: #ffecbf;
-    --yield-surface: #ffffff;
-    --yield-surface-muted: #ffecbf;
-    --yield-line: #a75402;
-    --yield-line-strong: #302500;
-    --yield-ink: #302500;
-    --yield-ink-muted: #302500;
-    --yield-accent: #a75402;
-    --yield-accent-ink: #ffffff;
-    --yield-accent-soft: #ffecbf;
-    --yield-deck: #302500;
-    --yield-deck-ink: #ffffff;
-    --yield-deck-muted: #ffecbf;
-    --yield-deck-line: #a75402;
-    --yield-deck-cta: #a75402;
-    --yield-deck-cta-ink: #ffffff;
-
-    --chart-line: #a75402;
-    --chart-target: #302500;
-    --chart-grid: #a75402;
-    --chart-axis: #302500;
-    --chart-dot-bg: #ffffff;
-  }
-
   /* Pastel Theme — strictly #FFF5F5 (background), #F7D6D0, #E2B4BD, #4A4A4A */
   .pastel {
     --yield-bg: #fff5f5;
@@ -148,10 +121,6 @@
   /* Restore WCAG-compliant muted typographic hierarchy & distinct placeholders strictly within each 4-color palette */
   :root .text-ink-muted {
     opacity: 0.78;
-  }
-
-  .sepia .text-ink-muted {
-    opacity: 0.76;
   }
 
   .pastel .text-ink-muted {

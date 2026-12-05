@@ -23,7 +23,7 @@
         },
         "theme": {
           "type": "string",
-          "enum": ["light", "sepia", "dark", "pastel"],
+          "enum": ["light", "dark", "pastel", "system"],
           "description": "Preferred visual color theme."
         },
         "unitSystem": {

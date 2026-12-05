@@ -1,5 +1,5 @@
 export type Language = 'en' | 'fa';
-export type ThemeMode = 'light' | 'sepia' | 'dark' | 'pastel';
+export type ThemeMode = 'light' | 'dark' | 'pastel' | 'system';
 export type UnitSystem = 'metric' | 'imperial';
 
 export type BrewMethodId =
