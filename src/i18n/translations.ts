@@ -262,6 +262,30 @@ export interface Translations {
   pwaGotIt: string;
   pwaInstalledToast: string;
   pwaOfflineNotice: string;
+  dataBackupSection: string;
+  dataBackupTitle: string;
+  dataBackupDesc: string;
+  dataBackupCounts: (beansCount: number, logsCount: number) => string;
+  exportJsonBtn: string;
+  importJsonBtn: string;
+  importingJsonBtn: string;
+  importPreviewTitle: string;
+  importPreviewSummary: (beansCount: number, logsCount: number, hasPrefs: boolean) => string;
+  importModeMerge: string;
+  importModeMergeDesc: string;
+  importModeReplace: string;
+  importModeReplaceDesc: string;
+  confirmImportBtn: string;
+  importInvalidError: string;
+  importTooLargeError: string;
+  exportDoneToast: string;
+  importDoneToast: (beansCount: number, logsCount: number) => string;
+  footerTagline: string;
+  footerCopyrightLicense: string;
+  footerLocalFirstNote: string;
+  footerLinkMitLicense: string;
+  footerLinkGitHub: string;
+  footerLinkReportIssue: string;
   aria: {
     primaryNav: string;
     mobileNav: string;
@@ -287,6 +311,7 @@ export interface Translations {
     editBeanFor: (name: string) => string;
     archiveBeanFor: (name: string) => string;
     restoreBeanFor: (name: string) => string;
+    footerLinks: string;
   };
 }
 
@@ -583,6 +608,40 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     pwaGotIt: 'Got it',
     pwaInstalledToast: 'Yield installed on your device',
     pwaOfflineNotice: 'Offline mode — Recipes, timer, and local logs keep working',
+    dataBackupSection: 'Data & Backup',
+    dataBackupTitle: 'Export or restore JSON backup',
+    dataBackupDesc:
+      'Download your coffee shelf, brew journal, preferences, and dial-in memory as a portable JSON file.',
+    dataBackupCounts: (beansCount, logsCount) =>
+      `${beansCount} ${beansCount === 1 ? 'coffee' : 'coffees'} · ${logsCount} ${
+        logsCount === 1 ? 'brew log' : 'brew logs'
+      }`,
+    exportJsonBtn: 'Export JSON',
+    importJsonBtn: 'Import JSON',
+    importingJsonBtn: 'Importing…',
+    importPreviewTitle: 'Ready to import',
+    importPreviewSummary: (beansCount, logsCount, hasPrefs) =>
+      `${beansCount} ${beansCount === 1 ? 'coffee' : 'coffees'} · ${logsCount} ${
+        logsCount === 1 ? 'log' : 'logs'
+      }${hasPrefs ? ' · Workspace settings' : ''}`,
+    importModeMerge: 'Merge with existing',
+    importModeMergeDesc: 'Adds new beans and logs, updates matching beans, keeps existing items.',
+    importModeReplace: 'Replace all data',
+    importModeReplaceDesc: 'Clears current beans and logs before restoring this backup.',
+    confirmImportBtn: 'Confirm Import',
+    importInvalidError: 'Could not read this file. Please choose a valid Yield JSON backup.',
+    importTooLargeError: 'File is too large (max 5 MB).',
+    exportDoneToast: 'JSON backup exported',
+    importDoneToast: (beansCount, logsCount) =>
+      `Imported ${beansCount} ${beansCount === 1 ? 'coffee' : 'coffees'} and ${logsCount} ${
+        logsCount === 1 ? 'brew log' : 'brew logs'
+      }`,
+    footerTagline: 'Open-source brew & bean logging.',
+    footerCopyrightLicense: '© 2026 Shayan Tabesh · Released under the MIT License',
+    footerLocalFirstNote: 'Local-first storage · Data stays on your device',
+    footerLinkMitLicense: 'MIT License',
+    footerLinkGitHub: 'GitHub',
+    footerLinkReportIssue: 'Report an Issue',
     aria: {
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
@@ -608,6 +667,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       editBeanFor: (name) => `Edit ${name}`,
       archiveBeanFor: (name) => `Archive ${name}`,
       restoreBeanFor: (name) => `Restore ${name}`,
+      footerLinks: 'Project links',
     },
   },
   fa: {
@@ -900,6 +960,32 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     pwaGotIt: 'متوجه شدم',
     pwaInstalledToast: 'اپلیکیشن Yield روی دستگاه شما نصب شد',
     pwaOfflineNotice: 'حالت آفلاین — دستورها، تایمر و ثبت‌های محلی همچنان کار می‌کنند',
+    dataBackupSection: 'پشتیبان‌گیری و انتقال داده',
+    dataBackupTitle: 'خروجی و بازیابی فایل JSON',
+    dataBackupDesc:
+      'قفسه قهوه‌ها، ژورنال دم‌آوری، تنظیمات و حافظه کالیبراسیون خود را به‌صورت فایل JSON ذخیره یا بازیابی کنید.',
+    dataBackupCounts: (beansCount, logsCount) => `${beansCount} قهوه · ${logsCount} ثبت دم‌آوری`,
+    exportJsonBtn: 'خروجی JSON',
+    importJsonBtn: 'ورود JSON',
+    importingJsonBtn: 'در حال ورود…',
+    importPreviewTitle: 'آماده بازیابی',
+    importPreviewSummary: (beansCount, logsCount, hasPrefs) =>
+      `${beansCount} قهوه · ${logsCount} ثبت${hasPrefs ? ' · تنظیمات محیط کار' : ''}`,
+    importModeMerge: 'ادغام با داده‌های فعلی',
+    importModeMergeDesc: 'موارد جدید را اضافه و قهوه‌های مشابه را به‌روزرسانی می‌کند؛ داده‌های فعلی حفظ می‌شوند.',
+    importModeReplace: 'جایگزینی کامل داده‌ها',
+    importModeReplaceDesc: 'تمام قهوه‌ها و ثبت‌های فعلی پاک شده و نسخه پشتیبان جایگزین می‌شود.',
+    confirmImportBtn: 'تأیید و بازیابی',
+    importInvalidError: 'فایل معتبر نیست. لطفاً یک فایل پشتیبان JSON مربوط به Yield انتخاب کنید.',
+    importTooLargeError: 'حجم فایل بیش از حد مجاز است (حداکثر ۵ مگابایت).',
+    exportDoneToast: 'فایل پشتیبان JSON ذخیره شد',
+    importDoneToast: (beansCount, logsCount) => `${beansCount} قهوه و ${logsCount} ثبت وارد شد`,
+    footerTagline: 'ثبت متن‌باز دم‌آوری و دانه‌های قهوه.',
+    footerCopyrightLicense: '© 2026 شایان تابش · منتشرشده تحت مجوز MIT',
+    footerLocalFirstNote: 'ذخیره‌سازی محلی · داده‌ها روی دستگاه شما می‌مانند',
+    footerLinkMitLicense: 'مجوز MIT',
+    footerLinkGitHub: 'گیت‌هاب',
+    footerLinkReportIssue: 'گزارش خطا',
     aria: {
       primaryNav: 'ناوبری اصلی',
       mobileNav: 'ناوبری موبایل',
@@ -925,6 +1011,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       editBeanFor: (name) => `ویرایش ${name}`,
       archiveBeanFor: (name) => `بایگانی ${name}`,
       restoreBeanFor: (name) => `بازیابی ${name}`,
+      footerLinks: 'لینک‌های پروژه',
     },
   },
 };

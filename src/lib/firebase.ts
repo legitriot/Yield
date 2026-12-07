@@ -21,8 +21,10 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { BackupImportMode, YieldBackupData } from '../utils/backup';
 import {
   BeanProcess,
   BeanRoast,
@@ -758,5 +760,166 @@ export async function deleteBrewLogFromCloud(uid: string, logId: string): Promis
     await deleteDoc(doc(db, 'users', uid, 'logs', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+function buildBeanCreatePayload(uid: string, bean: CoffeeBean, safeId: string): Record<string, unknown> {
+  return {
+    id: safeId,
+    ownerId: uid,
+    name: clampString(bean.name, 120, 'Single Origin'),
+    roaster: clampString(bean.roaster, 100),
+    origin: clampString(bean.origin, 120),
+    process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
+    roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
+    roastDate: sanitizeRoastDate(bean.roastDate),
+    tastingNotes: clampString(bean.tastingNotes, 240),
+    archived: Boolean(bean.archived),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function buildBrewLogCreatePayload(
+  uid: string,
+  entry: BrewLogEntry,
+  safeId: string
+): Record<string, unknown> {
+  const rawLoggedAt = clampString(entry.createdAt, 40, new Date().toISOString());
+  const loggedAt = rawLoggedAt.length >= 10 ? rawLoggedAt : new Date().toISOString();
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    ownerId: uid,
+    loggedAt,
+    methodId: VALID_METHODS.has(entry.methodId) ? entry.methodId : 'v60',
+    methodName: clampString(entry.methodName, 60, 'V60'),
+    recipeId: sanitizeId(entry.recipeId, 'recipe').slice(0, 64),
+    recipeName: clampString(entry.recipeName, 100, 'Brew Recipe'),
+    coffeeName: clampString(entry.coffeeName, 140, 'Single Origin'),
+    doseGrams: clampNumber(entry.doseGrams, 1, 250),
+    yieldGrams: clampNumber(entry.yieldGrams, 5, 3000),
+    ratio: clampNumber(entry.ratio, 0.5, 30),
+    waterTempC: clampNumber(entry.waterTempC, 0, 100),
+    grindLevel: VALID_GRINDS.has(entry.grindLevel) ? entry.grindLevel : 'medium-fine',
+    grinderClicks: clampNumber(entry.grinderClicks, 0, 200),
+    actualTimeSec: clampNumber(entry.actualTimeSec, 1, 3600),
+    targetTimeSec: clampNumber(entry.targetTimeSec, 1, 3600),
+    balance: VALID_BALANCES.has(entry.balance) ? entry.balance : 'balanced',
+    rating: clampNumber(Math.round(entry.rating), 1, 5),
+    notes: clampString(entry.notes, 2000),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (entry.beanId && entry.beanId.trim().length > 0) {
+    payload.beanId = sanitizeId(entry.beanId, 'bean');
+  }
+
+  return payload;
+}
+
+export async function importWorkspaceToCloud(
+  uid: string,
+  backup: YieldBackupData,
+  mode: BackupImportMode,
+  existingBeans: CoffeeBean[],
+  existingLogs: BrewLogEntry[]
+): Promise<void> {
+  const BATCH_LIMIT = 400;
+  const runOps = async (ops: Array<(batch: ReturnType<typeof writeBatch>) => void>, path: string) => {
+    for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+      const slice = ops.slice(i, i + BATCH_LIMIT);
+      const batch = writeBatch(db);
+      slice.forEach((fn) => fn(batch));
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      }
+    }
+  };
+
+  if (mode === 'replace') {
+    const deleteOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+    for (const bean of existingBeans) {
+      const safeId = sanitizeId(bean.id, 'bean');
+      deleteOps.push((batch) => batch.delete(doc(db, 'users', uid, 'beans', safeId)));
+    }
+    for (const log of existingLogs) {
+      const safeId = sanitizeId(log.id, 'brew');
+      deleteOps.push((batch) => batch.delete(doc(db, 'users', uid, 'logs', safeId)));
+    }
+    if (deleteOps.length > 0) {
+      await runOps(deleteOps, `users/${uid}`);
+    }
+
+    const createOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+    for (const bean of backup.beans) {
+      const safeId = sanitizeId(bean.id, 'bean');
+      createOps.push((batch) =>
+        batch.set(doc(db, 'users', uid, 'beans', safeId), buildBeanCreatePayload(uid, bean, safeId))
+      );
+    }
+    for (const entry of backup.logs) {
+      const safeId = sanitizeId(entry.id, 'brew');
+      createOps.push((batch) =>
+        batch.set(
+          doc(db, 'users', uid, 'logs', safeId),
+          buildBrewLogCreatePayload(uid, entry, safeId)
+        )
+      );
+    }
+    if (createOps.length > 0) {
+      await runOps(createOps, `users/${uid}`);
+    }
+  } else {
+    const existingBeanIds = new Set(existingBeans.map((b) => sanitizeId(b.id, 'bean')));
+    const existingLogIds = new Set(existingLogs.map((l) => sanitizeId(l.id, 'brew')));
+    const mergeOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+
+    for (const bean of backup.beans) {
+      const safeId = sanitizeId(bean.id, 'bean');
+      const ref = doc(db, 'users', uid, 'beans', safeId);
+      if (existingBeanIds.has(safeId)) {
+        mergeOps.push((batch) =>
+          batch.update(ref, {
+            name: clampString(bean.name, 120, 'Single Origin'),
+            roaster: clampString(bean.roaster, 100),
+            origin: clampString(bean.origin, 120),
+            process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
+            roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
+            roastDate: sanitizeRoastDate(bean.roastDate),
+            tastingNotes: clampString(bean.tastingNotes, 240),
+            archived: Boolean(bean.archived),
+            updatedAt: serverTimestamp(),
+          })
+        );
+      } else {
+        mergeOps.push((batch) => batch.set(ref, buildBeanCreatePayload(uid, bean, safeId)));
+      }
+    }
+
+    for (const entry of backup.logs) {
+      const safeId = sanitizeId(entry.id, 'brew');
+      const ref = doc(db, 'users', uid, 'logs', safeId);
+      if (existingLogIds.has(safeId)) {
+        mergeOps.push((batch) =>
+          batch.update(ref, {
+            notes: clampString(entry.notes, 2000),
+            updatedAt: serverTimestamp(),
+          })
+        );
+      } else {
+        mergeOps.push((batch) => batch.set(ref, buildBrewLogCreatePayload(uid, entry, safeId)));
+      }
+    }
+
+    if (mergeOps.length > 0) {
+      await runOps(mergeOps, `users/${uid}`);
+    }
+  }
+
+  if (backup.preferences) {
+    await updateUserPreferencesInCloud(uid, backup.preferences);
   }
 }

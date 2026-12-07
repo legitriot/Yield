@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddBeanModal } from './components/AddBeanModal';
+import { AppFooter } from './components/AppFooter';
 import { BrewConfigurator } from './components/BrewConfigurator';
 import { BrewJournal } from './components/BrewJournal';
 import { LogBrewModal } from './components/LogBrewModal';
@@ -41,6 +42,7 @@ import {
   deleteBrewLogFromCloud,
   ensureUserWorkspaceAndSeed,
   googleProvider,
+  importWorkspaceToCloud,
   isTransientNetworkError,
   migrateGuestRecordsToCloud,
   saveBeanToCloud,
@@ -64,6 +66,12 @@ import {
   ThemeMode,
   UnitSystem,
 } from './types/brew';
+import {
+  BackupImportMode,
+  YieldBackupData,
+  buildYieldBackupPayload,
+  downloadYieldBackupJson,
+} from './utils/backup';
 import { formatRatio, formatSeconds, formatWeight } from './utils/format';
 import {
   loadDialInMemory,
@@ -150,6 +158,7 @@ export default function App() {
   const [cloudBeansLoaded, setCloudBeansLoaded] = useState(false);
   const [cloudLogsLoaded, setCloudLogsLoaded] = useState(false);
   const [isIOSGuideOpen, setIsIOSGuideOpen] = useState(false);
+  const [isImportingData, setIsImportingData] = useState(false);
 
   const pwa = usePWAInstall();
   const isOnline = useOnlineStatus();
@@ -1010,6 +1019,100 @@ export default function App() {
     }
   };
 
+  const handleExportJson = () => {
+    const payload = buildYieldBackupPayload({
+      preferences: {
+        lang,
+        theme,
+        unitSystem,
+        pinnedMethods,
+        activeMethodId: config.methodId,
+        activeRecipeId: config.recipeId,
+        activeBeanId: config.beanId,
+      },
+      beans,
+      logs,
+      dialInByKey,
+    });
+    downloadYieldBackupJson(payload);
+    showToast(t.exportDoneToast);
+  };
+
+  const handleImportJson = async (backup: YieldBackupData, mode: BackupImportMode) => {
+    if (isImportingData) return;
+    setIsImportingData(true);
+    try {
+      const nextBeans =
+        mode === 'replace'
+          ? backup.beans
+          : (() => {
+              const map = new Map<string, CoffeeBean>(beans.map((b) => [b.id, b]));
+              backup.beans.forEach((b) => map.set(b.id, b));
+              return Array.from(map.values());
+            })();
+
+      const nextLogs =
+        mode === 'replace'
+          ? backup.logs
+          : (() => {
+              const map = new Map<string, BrewLogEntry>(logs.map((l) => [l.id, l]));
+              backup.logs.forEach((l) => map.set(l.id, l));
+              return Array.from(map.values()).sort(
+                (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+              );
+            })();
+
+      if (backup.dialInByKey) {
+        setDialInByKey((prev) =>
+          mode === 'replace' ? backup.dialInByKey ?? {} : { ...prev, ...backup.dialInByKey }
+        );
+      } else if (mode === 'replace') {
+        setDialInByKey({});
+      }
+
+      const prefs = backup.preferences;
+      if (prefs?.lang) setLang(prefs.lang);
+      if (prefs?.theme) setTheme(prefs.theme);
+      if (prefs?.unitSystem) setUnitSystem(prefs.unitSystem);
+      if (prefs?.pinnedMethods && prefs.pinnedMethods.length > 0) {
+        setPinnedMethods(prefs.pinnedMethods);
+      }
+
+      const nextActiveBeans = nextBeans.filter((b) => !b.archived);
+      const preferredBeanId =
+        prefs?.activeBeanId && nextActiveBeans.some((b) => b.id === prefs.activeBeanId)
+          ? prefs.activeBeanId
+          : nextActiveBeans.some((b) => b.id === config.beanId)
+            ? config.beanId
+            : nextActiveBeans[0]?.id ?? '';
+
+      if (prefs?.activeMethodId || prefs?.activeRecipeId || preferredBeanId !== config.beanId) {
+        const targetMethod = prefs?.activeMethodId ?? config.methodId;
+        const targetRecipe = getRecipeById(prefs?.activeRecipeId ?? config.recipeId);
+        setConfig((prev) => ({
+          ...prev,
+          methodId: targetMethod,
+          recipeId: targetRecipe.id,
+          beanId: preferredBeanId,
+        }));
+      }
+
+      if (user) {
+        await importWorkspaceToCloud(user.uid, backup, mode, beans, logs);
+      } else {
+        setBeans(nextBeans);
+        setLogs(nextLogs);
+      }
+
+      const feedbackLang = prefs?.lang ?? lang;
+      showToast(TRANSLATIONS[feedbackLang].importDoneToast(backup.beans.length, backup.logs.length));
+    } catch (err) {
+      reportCloudError(err);
+    } finally {
+      setIsImportingData(false);
+    }
+  };
+
   const showStickySummary = activeTab === 'brew' && (isFocusMode || hasScrolledPastRecipe);
   const showFloatingActiveTimer = activeTab !== 'brew' && (timerBanner.isRunning || timerBanner.hasElapsed);
 
@@ -1180,7 +1283,11 @@ export default function App() {
       )}
 
       {/* Main Content Workspace */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 md:py-8">
+      <main
+        className={`flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 md:py-8 ${
+          activeTab === 'brew' && isFocusMode ? 'pb-28' : 'pb-8'
+        }`}
+      >
         {/* Settings View */}
         {activeTab === 'settings' && (
           <SettingsPage
@@ -1199,6 +1306,11 @@ export default function App() {
               void handleInstallPWA();
             }}
             onOpenIOSInstallGuide={() => setIsIOSGuideOpen(true)}
+            beansCount={beans.length}
+            logsCount={logs.length}
+            isImportingData={isImportingData}
+            onExportJson={handleExportJson}
+            onImportJson={handleImportJson}
             onBack={() => navigateToTab(lastContentTabRef.current)}
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
@@ -1375,6 +1487,10 @@ export default function App() {
           </div>
         </div>
       </main>
+
+      {!(activeTab === 'brew' && isFocusMode) && (
+        <AppFooter lang={lang} isSignedIn={Boolean(user)} />
+      )}
 
       {/* Floating Active Brew Bar When Viewing Journal or Settings Mid-Brew */}
       {showFloatingActiveTimer && (
