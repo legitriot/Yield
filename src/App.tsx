@@ -14,8 +14,15 @@ import { AddBeanModal } from './components/AddBeanModal';
 import { BrewConfigurator } from './components/BrewConfigurator';
 import { BrewJournal } from './components/BrewJournal';
 import { LogBrewModal } from './components/LogBrewModal';
+import {
+  IOSInstallGuideModal,
+  OfflineNotice,
+  PWAInstallHeaderButton,
+} from './components/PWAInstallControls';
 import { SettingsPage } from './components/SettingsPage';
 import { ActiveTimerBannerState, StepTimerList } from './components/StepTimerList';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   INITIAL_COFFEE_BEANS,
   INITIAL_SAMPLE_LOGS,
@@ -142,6 +149,10 @@ export default function App() {
   const [workspaceReadyUid, setWorkspaceReadyUid] = useState<string | null>(null);
   const [cloudBeansLoaded, setCloudBeansLoaded] = useState(false);
   const [cloudLogsLoaded, setCloudLogsLoaded] = useState(false);
+  const [isIOSGuideOpen, setIsIOSGuideOpen] = useState(false);
+
+  const pwa = usePWAInstall();
+  const isOnline = useOnlineStatus();
 
   const [dialInByKey, setDialInByKey] = useState<Record<string, DialInSnapshot>>(
     initialDialIn.byKey
@@ -992,6 +1003,13 @@ export default function App() {
     }
   };
 
+  const handleInstallPWA = async () => {
+    const accepted = await pwa.install();
+    if (accepted) {
+      showToast(t.pwaInstalledToast);
+    }
+  };
+
   const showStickySummary = activeTab === 'brew' && (isFocusMode || hasScrolledPastRecipe);
   const showFloatingActiveTimer = activeTab !== 'brew' && (timerBanner.isRunning || timerBanner.hasElapsed);
 
@@ -1049,8 +1067,20 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Zone 3: Top-Right Raised Accent Log CTA + Settings Gear Icon */}
+          {/* Zone 3: Top-Right Install Trigger (when installable) + Raised Accent Log CTA + Settings Gear */}
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallHeaderButton
+              lang={lang}
+              isInstallable={pwa.isInstallable}
+              isInstalled={pwa.isInstalled}
+              isIOS={pwa.isIOS}
+              isPrompting={pwa.isPrompting}
+              onInstall={() => {
+                void handleInstallPWA();
+              }}
+              onOpenIOSGuide={() => setIsIOSGuideOpen(true)}
+            />
+
             <button
               type="button"
               onClick={() => handleOpenLogModal()}
@@ -1161,6 +1191,14 @@ export default function App() {
             authReady={authReady}
             user={user}
             isSigningIn={isSigningIn}
+            pwaInstallable={pwa.isInstallable}
+            pwaInstalled={pwa.isInstalled}
+            pwaIsIOS={pwa.isIOS}
+            pwaPrompting={pwa.isPrompting}
+            onInstallPWA={() => {
+              void handleInstallPWA();
+            }}
+            onOpenIOSInstallGuide={() => setIsIOSGuideOpen(true)}
             onBack={() => navigateToTab(lastContentTabRef.current)}
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
@@ -1429,6 +1467,20 @@ export default function App() {
           setEditingBean(null);
         }}
         onSave={handleSaveBean}
+      />
+
+      {/* iOS Safari Add-to-Home-Screen Guide Sheet */}
+      <IOSInstallGuideModal
+        isOpen={isIOSGuideOpen}
+        lang={lang}
+        onClose={() => setIsIOSGuideOpen(false)}
+      />
+
+      {/* Subtle Floating Notice Only When Offline */}
+      <OfflineNotice
+        lang={lang}
+        isOnline={isOnline}
+        hasFloatingTimer={showFloatingActiveTimer}
       />
 
       {/* Toast Feedback */}

@@ -4,11 +4,13 @@ import {
   ArrowRight,
   Check,
   Cloud,
+  Download,
   Languages,
   LogOut,
   Monitor,
   Pin,
   Ruler,
+  Smartphone,
   SunMoon,
 } from 'lucide-react';
 import { BREW_METHODS } from '../data/recipes';
@@ -24,6 +26,12 @@ interface SettingsPageProps {
   authReady: boolean;
   isSigningIn?: boolean;
   user: User | null;
+  pwaInstallable: boolean;
+  pwaInstalled: boolean;
+  pwaIsIOS: boolean;
+  pwaPrompting: boolean;
+  onInstallPWA: () => void;
+  onOpenIOSInstallGuide: () => void;
   onBack: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -51,6 +59,12 @@ export function SettingsPage({
   authReady,
   isSigningIn = false,
   user,
+  pwaInstallable,
+  pwaInstalled,
+  pwaIsIOS,
+  pwaPrompting,
+  onInstallPWA,
+  onOpenIOSInstallGuide,
   onBack,
   onSignIn,
   onSignOut,
@@ -155,7 +169,64 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* 2. Theme Selection (System, Light, Dark, Pastel) */}
+      {/* 2. Install Yield App (PWA) */}
+      <section aria-labelledby="settings-pwa" className="pt-6 border-t border-line space-y-3">
+        <div className="flex items-center gap-2">
+          <Smartphone className="w-4 h-4 text-accent" />
+          <h2 id="settings-pwa" className="text-sm font-semibold tracking-tight text-ink">
+            {t.pwaSection}
+          </h2>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <img
+              src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
+              alt="Yield."
+              className="w-11 h-11 rounded-xl border border-line object-cover shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-ink">
+                {pwaInstalled ? t.pwaInstalledTitle : t.pwaCardTitle}
+              </div>
+              <p className="mt-1 text-xs text-ink-muted leading-relaxed">
+                {pwaInstalled ? t.pwaInstalledDesc : t.pwaCardDesc}
+              </p>
+              {!pwaInstalled && !pwaInstallable && !pwaIsIOS && (
+                <p className="mt-2 text-xs font-medium text-ink">{t.pwaBrowserFallbackHint}</p>
+              )}
+            </div>
+          </div>
+
+          {pwaInstalled ? (
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent whitespace-nowrap shrink-0">
+              <Check className="w-4 h-4" />
+              <span>{t.pwaInstalledTitle}</span>
+            </div>
+          ) : pwaInstallable ? (
+            <button
+              type="button"
+              disabled={pwaPrompting}
+              onClick={onInstallPWA}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-accent-ink text-xs font-semibold hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{pwaPrompting ? t.pwaInstalling : t.pwaInstallBtn}</span>
+            </button>
+          ) : pwaIsIOS ? (
+            <button
+              type="button"
+              onClick={onOpenIOSInstallGuide}
+              className="min-h-[44px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{t.pwaIosInstallBtn}</span>
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      {/* 3. Theme Selection (System, Light, Dark, Pastel) */}
       <section aria-labelledby="settings-theme" className="pt-6 border-t border-line space-y-3">
         <div className="flex items-center gap-2">
           <SunMoon className="w-4 h-4 text-accent" />

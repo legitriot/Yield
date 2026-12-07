@@ -15,6 +15,7 @@ import {
   onSnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   query,
   serverTimestamp,
   setDoc,
@@ -37,29 +38,39 @@ import {
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
-function createFirestoreDb(): Firestore {
+function isEmbeddedInIframe(): boolean {
   try {
+    return typeof window !== 'undefined' && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function createFirestoreDb(): Firestore {
+  const longPollingSettings = {
+    experimentalForceLongPolling: true,
+    experimentalLongPollingOptions: {
+      timeoutSeconds: 15,
+    },
+    ignoreUndefinedProperties: true,
+  };
+
+  try {
+    const tabManager = isEmbeddedInIframe()
+      ? persistentSingleTabManager({ forceOwnership: true })
+      : persistentMultipleTabManager();
+
     return initializeFirestore(
       app,
       {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-        experimentalAutoDetectLongPolling: true,
-        ignoreUndefinedProperties: true,
+        localCache: persistentLocalCache({ tabManager }),
+        ...longPollingSettings,
       },
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
     try {
-      return initializeFirestore(
-        app,
-        {
-          experimentalAutoDetectLongPolling: true,
-          ignoreUndefinedProperties: true,
-        },
-        firebaseConfig.firestoreDatabaseId
-      );
+      return initializeFirestore(app, longPollingSettings, firebaseConfig.firestoreDatabaseId);
     } catch {
       return getFirestore(app, firebaseConfig.firestoreDatabaseId);
     }
@@ -102,6 +113,7 @@ export function isTransientNetworkError(error: unknown): boolean {
     msg.includes('unavailable') ||
     msg.includes('client is offline') ||
     msg.includes('could not reach cloud firestore') ||
+    msg.includes('deadline-exceeded') ||
     msg.includes('network-request-failed')
   );
 }

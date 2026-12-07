@@ -244,6 +244,24 @@ export interface Translations {
   mobileTabTimer: string;
   returnToBrew: string;
   guestMigratedToast: (count: number) => string;
+  closeWord: string;
+  pwaInstallShort: string;
+  pwaInstallBtn: string;
+  pwaInstalling: string;
+  pwaSection: string;
+  pwaCardTitle: string;
+  pwaCardDesc: string;
+  pwaInstalledTitle: string;
+  pwaInstalledDesc: string;
+  pwaIosInstallBtn: string;
+  pwaBrowserFallbackHint: string;
+  pwaIosGuideTitle: string;
+  pwaIosGuideSubtitle: string;
+  pwaIosStep1: string;
+  pwaIosStep2: string;
+  pwaGotIt: string;
+  pwaInstalledToast: string;
+  pwaOfflineNotice: string;
   aria: {
     primaryNav: string;
     mobileNav: string;
@@ -544,6 +562,27 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     returnToBrew: 'Return to Brew',
     guestMigratedToast: (count) =>
       `Synced ${count} local ${count === 1 ? 'record' : 'records'} to cloud`,
+    closeWord: 'Close',
+    pwaInstallShort: 'Install',
+    pwaInstallBtn: 'Install Yield',
+    pwaInstalling: 'Installing…',
+    pwaSection: 'Install App',
+    pwaCardTitle: 'Save Yield to your device',
+    pwaCardDesc:
+      'Launch full-screen from your home screen with offline recipes, timers, and local brew logs.',
+    pwaInstalledTitle: 'Installed on this device',
+    pwaInstalledDesc:
+      'Yield is running as a standalone app with offline recipes and local caching.',
+    pwaIosInstallBtn: 'How to Install',
+    pwaBrowserFallbackHint:
+      'Open your browser menu and choose "Install app" or "Add to Home Screen".',
+    pwaIosGuideTitle: 'Install on iPhone & iPad',
+    pwaIosGuideSubtitle: 'Add Yield. to your Home Screen in Safari',
+    pwaIosStep1: 'Tap the Share button in the Safari toolbar.',
+    pwaIosStep2: 'Scroll down and tap "Add to Home Screen", then tap Add.',
+    pwaGotIt: 'Got it',
+    pwaInstalledToast: 'Yield installed on your device',
+    pwaOfflineNotice: 'Offline mode — Recipes, timer, and local logs keep working',
     aria: {
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
@@ -839,6 +878,28 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     mobileTabTimer: 'تایمر دم‌آوری',
     returnToBrew: 'بازگشت به تایمر',
     guestMigratedToast: (count) => `${count} رکورد محلی به فضای ابری منتقل شد`,
+    closeWord: 'بستن',
+    pwaInstallShort: 'نصب',
+    pwaInstallBtn: 'نصب Yield',
+    pwaInstalling: 'در حال نصب…',
+    pwaSection: 'نصب اپلیکیشن',
+    pwaCardTitle: 'ذخیره Yield روی دستگاه شما',
+    pwaCardDesc:
+      'اجرای تمام‌صفحه از صفحه اصلی با دسترسی آفلاین به دستورها، تایمر و ثبت‌های محلی.',
+    pwaInstalledTitle: 'روی این دستگاه نصب شده است',
+    pwaInstalledDesc:
+      'اپلیکیشن Yield به‌صورت مستقل و با پشتیبانی آفلاین در حال اجراست.',
+    pwaIosInstallBtn: 'راهنمای نصب',
+    pwaBrowserFallbackHint:
+      'منوی مرورگر را باز کنید و گزینه «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید.',
+    pwaIosGuideTitle: 'نصب روی آیفون و آیپد',
+    pwaIosGuideSubtitle: 'افزودن Yield. به صفحه اصلی در سافاری',
+    pwaIosStep1: 'دکمه اشتراک‌گذاری (Share) را در نوار ابزار سافاری لمس کنید.',
+    pwaIosStep2:
+      'به پایین بکشید، گزینه «Add to Home Screen» را لمس کنید و سپس Add را بزنید.',
+    pwaGotIt: 'متوجه شدم',
+    pwaInstalledToast: 'اپلیکیشن Yield روی دستگاه شما نصب شد',
+    pwaOfflineNotice: 'حالت آفلاین — دستورها، تایمر و ثبت‌های محلی همچنان کار می‌کنند',
     aria: {
       primaryNav: 'ناوبری اصلی',
       mobileNav: 'ناوبری موبایل',
