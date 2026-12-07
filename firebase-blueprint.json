@@ -31,6 +31,11 @@
           "enum": ["metric", "imperial"],
           "description": "Preferred weight and temperature measurement system."
         },
+        "grinderModel": {
+          "type": "string",
+          "enum": ["c40", "c40-redclix"],
+          "description": "Default Comandante C40 grinder axle (standard 30um/click or Red Clix RX35 15um/click)."
+        },
         "pinnedMethods": {
           "type": "array",
           "description": "Up to 3 favorite brewing method IDs pinned on the Brew page."
@@ -226,6 +231,11 @@
         "grinderClicks": {
           "type": "number",
           "description": "Grinder click setting (0–200)."
+        },
+        "grinderModel": {
+          "type": "string",
+          "enum": ["c40", "c40-redclix"],
+          "description": "Optional Comandante C40 grinder axle active when this brew was logged."
         },
         "actualTimeSec": {
           "type": "number",

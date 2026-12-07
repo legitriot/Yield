@@ -32,6 +32,7 @@ import {
   BrewMethodId,
   CoffeeBean,
   ExtractionBalance,
+  GrinderModel,
   GrindLevelId,
   Language,
   ThemeMode,
@@ -182,6 +183,7 @@ const VALID_METHODS = new Set<BrewMethodId>([
 ]);
 const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'pastel', 'system']);
 const VALID_UNITS = new Set<UnitSystem>(['metric', 'imperial']);
+const VALID_GRINDER_MODELS = new Set<GrinderModel>(['c40', 'c40-redclix']);
 const VALID_GRINDS = new Set<GrindLevelId>([
   'extra-fine',
   'fine',
@@ -237,6 +239,7 @@ export interface UserCloudPreferences {
   lang: Language;
   theme: ThemeMode;
   unitSystem: UnitSystem;
+  grinderModel: GrinderModel;
   pinnedMethods: BrewMethodId[];
   activeMethodId?: BrewMethodId;
   activeRecipeId?: string;
@@ -250,6 +253,7 @@ export async function ensureUserWorkspaceAndSeed(
     lang: Language;
     theme: ThemeMode;
     unitSystem: UnitSystem;
+    grinderModel: GrinderModel;
     pinnedMethods: BrewMethodId[];
     activeMethodId: BrewMethodId;
     activeRecipeId: string;
@@ -275,6 +279,9 @@ export async function ensureUserWorkspaceAndSeed(
         darkMode: safeTheme === 'dark',
         theme: safeTheme,
         unitSystem: VALID_UNITS.has(initialPrefs.unitSystem) ? initialPrefs.unitSystem : 'metric',
+        grinderModel: VALID_GRINDER_MODELS.has(initialPrefs.grinderModel)
+          ? initialPrefs.grinderModel
+          : 'c40',
         pinnedMethods: sanitizePinnedMethods(initialPrefs.pinnedMethods),
         activeMethodId: VALID_METHODS.has(initialPrefs.activeMethodId)
           ? initialPrefs.activeMethodId
@@ -474,6 +481,7 @@ export function subscribeUserPreferences(
         lang: data.lang === 'fa' ? 'fa' : 'en',
         theme: resolvedTheme,
         unitSystem: VALID_UNITS.has(data.unitSystem) ? data.unitSystem : 'metric',
+        grinderModel: VALID_GRINDER_MODELS.has(data.grinderModel) ? data.grinderModel : 'c40',
         pinnedMethods: sanitizePinnedMethods(data.pinnedMethods),
         activeMethodId: VALID_METHODS.has(data.activeMethodId) ? data.activeMethodId : undefined,
         activeRecipeId: typeof data.activeRecipeId === 'string' ? data.activeRecipeId : undefined,
@@ -563,7 +571,8 @@ export function subscribeUserLogs(
           ratio: typeof d.ratio === 'number' ? d.ratio : 16,
           waterTempC: typeof d.waterTempC === 'number' ? d.waterTempC : 93,
           grindLevel: VALID_GRINDS.has(d.grindLevel) ? d.grindLevel : 'medium-fine',
-          grinderClicks: typeof d.grinderClicks === 'number' ? d.grinderClicks : 21,
+          grinderClicks: typeof d.grinderClicks === 'number' ? d.grinderClicks : 20,
+          grinderModel: VALID_GRINDER_MODELS.has(d.grinderModel) ? d.grinderModel : undefined,
           actualTimeSec: typeof d.actualTimeSec === 'number' ? d.actualTimeSec : 180,
           targetTimeSec: typeof d.targetTimeSec === 'number' ? d.targetTimeSec : 180,
           balance: VALID_BALANCES.has(d.balance) ? d.balance : 'balanced',
@@ -603,6 +612,9 @@ export async function updateUserPreferencesInCloud(
   }
   if (partial.unitSystem === 'metric' || partial.unitSystem === 'imperial') {
     payload.unitSystem = partial.unitSystem;
+  }
+  if (partial.grinderModel && VALID_GRINDER_MODELS.has(partial.grinderModel)) {
+    payload.grinderModel = partial.grinderModel;
   }
   if (Array.isArray(partial.pinnedMethods)) {
     payload.pinnedMethods = sanitizePinnedMethods(partial.pinnedMethods);
@@ -728,6 +740,9 @@ export async function saveBrewLogToCloud(uid: string, entry: BrewLogEntry): Prom
   if (entry.beanId && entry.beanId.trim().length > 0) {
     payload.beanId = sanitizeId(entry.beanId, 'bean');
   }
+  if (entry.grinderModel && VALID_GRINDER_MODELS.has(entry.grinderModel)) {
+    payload.grinderModel = entry.grinderModel;
+  }
 
   try {
     await setDoc(doc(db, 'users', uid, 'logs', safeId), payload);
@@ -813,6 +828,9 @@ function buildBrewLogCreatePayload(
 
   if (entry.beanId && entry.beanId.trim().length > 0) {
     payload.beanId = sanitizeId(entry.beanId, 'bean');
+  }
+  if (entry.grinderModel && VALID_GRINDER_MODELS.has(entry.grinderModel)) {
+    payload.grinderModel = entry.grinderModel;
   }
 
   return payload;

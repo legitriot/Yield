@@ -286,6 +286,15 @@ export interface Translations {
   footerLinkMitLicense: string;
   footerLinkGitHub: string;
   footerLinkReportIssue: string;
+  grindSubtitleC40: string;
+  grindSubtitleRedClix: string;
+  grinderSection: string;
+  grinderC40Name: string;
+  grinderC40Short: string;
+  grinderC40Desc: string;
+  grinderRedClixName: string;
+  grinderRedClixShort: string;
+  grinderRedClixDesc: string;
   aria: {
     primaryNav: string;
     mobileNav: string;
@@ -312,6 +321,8 @@ export interface Translations {
     archiveBeanFor: (name: string) => string;
     restoreBeanFor: (name: string) => string;
     footerLinks: string;
+    selectGrinder: string;
+    ratioInput: string;
   };
 }
 
@@ -348,15 +359,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     beanNameRequired: 'Enter a coffee bean name.',
     noBeansYet: 'No coffee beans saved yet. Add your first bag.',
     selectedBeanLabel: 'Active bean',
-    beansShelfTitle: 'Coffee Beans Shelf',
-    beansShelfCount: (count) => `${count} ${count === 1 ? 'bag' : 'bags'} on shelf`,
+    beansShelfTitle: 'Coffee Beans',
+    beansShelfCount: (count) => `${count} ${count === 1 ? 'bag' : 'bags'} saved`,
     useForBrew: 'Brew',
     activeBeanBadge: 'Active',
     signInGoogle: 'Sign in with Google',
     signOut: 'Sign out',
     cloudSynced: 'Cloud Synced',
     cloudSyncBannerTitle: 'Sync your beans & brew notes to the cloud',
-    cloudSyncBannerHint: 'Sign in with Google to save your journal, coffee shelf, and preferences across devices.',
+    cloudSyncBannerHint: 'Sign in with Google to save your journal, coffee beans, and preferences across devices.',
     journalSubtitleCloud: 'Barista Logbook · Synced to cloud',
     journalSubtitleGuest: 'Barista Logbook · Sign in to save to cloud',
     profiles: (count) => `${count} ${count === 1 ? 'profile' : 'profiles'}`,
@@ -512,12 +523,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     pinLimitHint: 'Unpin one brewer first to pin another',
     unpinnedActiveNote: 'Loaded from journal',
     settingsTitle: 'Settings',
-    settingsSubtitle: 'Account sync, display theme, measurement units, language, and pinned brewers',
+    settingsSubtitle: 'Account sync, grinder axle, display theme, units, language, and pinned brewers',
     backWord: 'Back',
     accountSection: 'Google Account & Cloud Sync',
     signedInAs: 'Signed in & synced to cloud',
     guestAccountTitle: 'Local Browser Storage',
-    guestSyncHint: 'Saved on this device. Sign in with Google to sync your journal, coffee shelf, and preferences across devices.',
+    guestSyncHint: 'Saved on this device. Sign in with Google to sync your journal, coffee beans, and preferences across devices.',
     appearanceSection: 'Theme',
     themeLight: 'Light',
     themeLightDesc: 'Pure white & black monochrome',
@@ -561,7 +572,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     noActiveBeansHint:
       'All coffee beans are archived. Restore a bag from Archived or add a new bean.',
     toastBeanArchived: (name) => `${name} archived`,
-    toastBeanRestored: (name) => `${name} restored to shelf`,
+    toastBeanRestored: (name) => `${name} restored to Coffee Beans`,
     timerStateReady: 'Ready',
     timerStateRunning: 'Brewing',
     timerStatePaused: 'Paused',
@@ -578,7 +589,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     quickSelectMethodHint: 'Tap any brewer to use now, or pin up to 3 favorites',
     roastDateLabel: 'Roast Date (optional)',
     brewLogsTab: (count) => `Brew Logs (${count})`,
-    beansShelfTab: (count) => `Coffee Shelf (${count})`,
+    beansShelfTab: (count) => `Coffee Beans (${count})`,
     filterByBeanLabel: 'Filter logs by coffee bean',
     allBeans: 'All Coffees',
     vsPrevBrew: 'vs prev',
@@ -611,7 +622,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     dataBackupSection: 'Data & Backup',
     dataBackupTitle: 'Export or restore JSON backup',
     dataBackupDesc:
-      'Download your coffee shelf, brew journal, preferences, and dial-in memory as a portable JSON file.',
+      'Download your coffee beans, brew journal, preferences, and dial-in memory as a portable JSON file.',
     dataBackupCounts: (beansCount, logsCount) =>
       `${beansCount} ${beansCount === 1 ? 'coffee' : 'coffees'} · ${logsCount} ${
         logsCount === 1 ? 'brew log' : 'brew logs'
@@ -642,6 +653,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     footerLinkMitLicense: 'MIT License',
     footerLinkGitHub: 'GitHub',
     footerLinkReportIssue: 'Report an Issue',
+    grindSubtitleC40: 'Based on Comandante C40 · 30 μm/click',
+    grindSubtitleRedClix: 'Based on Comandante C40 Red Clix · 15 μm/click',
+    grinderSection: 'Default Grinder',
+    grinderC40Name: 'Comandante C40',
+    grinderC40Short: 'C40',
+    grinderC40Desc: 'Standard axle · 30 μm per click',
+    grinderRedClixName: 'Comandante C40 Red Clix',
+    grinderRedClixShort: 'Red Clix',
+    grinderRedClixDesc: 'RX35 axle · 15 μm per click (2× precision)',
     aria: {
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
@@ -668,6 +688,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       archiveBeanFor: (name) => `Archive ${name}`,
       restoreBeanFor: (name) => `Restore ${name}`,
       footerLinks: 'Project links',
+      selectGrinder: 'Select Comandante grinder axle',
+      ratioInput: 'Brew ratio value',
     },
   },
   fa: {
@@ -702,15 +724,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     beanNameRequired: 'نام دانه قهوه را وارد کنید.',
     noBeansYet: 'هنوز دانه قهوه‌ای ثبت نشده. اولین دانه را اضافه کنید.',
     selectedBeanLabel: 'دانه انتخاب‌شده',
-    beansShelfTitle: 'قفسه دانه‌های قهوه',
-    beansShelfCount: (count) => `${count} دانه در قفسه`,
+    beansShelfTitle: 'دانه‌های قهوه',
+    beansShelfCount: (count) => `${count} دانه ثبت‌شده`,
     useForBrew: 'دم‌آوری',
     activeBeanBadge: 'فعال',
     signInGoogle: 'ورود با گوگل',
     signOut: 'خروج',
     cloudSynced: 'ذخیره ابری فعال',
     cloudSyncBannerTitle: 'ذخیره ابری یادداشت‌ها و دانه‌های قهوه',
-    cloudSyncBannerHint: 'برای همگام‌سازی دفترچه دم‌آوری، قفسه دانه‌ها و تنظیمات روی ابر وارد حساب گوگل شوید.',
+    cloudSyncBannerHint: 'برای همگام‌سازی دفترچه دم‌آوری، دانه‌های قهوه و تنظیمات روی ابر وارد حساب گوگل شوید.',
     journalSubtitleCloud: 'دفترچه باریستا · همگام‌سازی ابری',
     journalSubtitleGuest: 'دفترچه باریستا · برای ذخیره ابری وارد شوید',
     profiles: (count) => `${count} دستور`,
@@ -864,12 +886,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     pinLimitHint: 'برای انتخاب روش جدید ابتدا یکی از ۳ روش پین‌شده را بردارید',
     unpinnedActiveNote: 'بارگذاری از دفترچه',
     settingsTitle: 'تنظیمات',
-    settingsSubtitle: 'حساب گوگل، پوسته نمایش، واحد اندازه‌گیری، زبان و روش‌های پین‌شده',
+    settingsSubtitle: 'حساب گوگل، آسیاب پیش‌فرض، پوسته نمایش، واحد اندازه‌گیری، زبان و روش‌های پین‌شده',
     backWord: 'بازگشت',
     accountSection: 'حساب گوگل و ذخیره ابری',
     signedInAs: 'وارد شده و همگام‌سازی ابری فعال است',
     guestAccountTitle: 'ذخیره محلی در مرورگر',
-    guestSyncHint: 'روی همین دستگاه ذخیره می‌شود. برای همگام‌سازی دفترچه، قفسه دانه‌ها و تنظیمات روی همه دستگاه‌ها وارد حساب گوگل شوید.',
+    guestSyncHint: 'روی همین دستگاه ذخیره می‌شود. برای همگام‌سازی دفترچه، دانه‌های قهوه و تنظیمات روی همه دستگاه‌ها وارد حساب گوگل شوید.',
     appearanceSection: 'پوسته نمایش',
     themeLight: 'روشن',
     themeLightDesc: 'سفید و مشکی خالص',
@@ -913,7 +935,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     noActiveBeansHint:
       'همه دانه‌های قهوه بایگانی شده‌اند. یکی را از بایگانی بازیابی کنید یا دانه جدیدی اضافه کنید.',
     toastBeanArchived: (name) => `دانه ${name} بایگانی شد`,
-    toastBeanRestored: (name) => `دانه ${name} به قفسه فعال بازگردانده شد`,
+    toastBeanRestored: (name) => `دانه ${name} به دانه‌های قهوه بازگردانده شد`,
     timerStateReady: 'آماده',
     timerStateRunning: 'در حال دم‌آوری',
     timerStatePaused: 'متوقف',
@@ -930,7 +952,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     quickSelectMethodHint: 'برای استفاده فوری هر ابزار را بزنید یا تا ۳ مورد را پین کنید',
     roastDateLabel: 'تاریخ رُست (اختیاری)',
     brewLogsTab: (count) => `ثبت‌ها (${count})`,
-    beansShelfTab: (count) => `قفسه دانه‌ها (${count})`,
+    beansShelfTab: (count) => `دانه‌های قهوه (${count})`,
     filterByBeanLabel: 'فیلتر بر اساس دانه قهوه',
     allBeans: 'همه قهوه‌ها',
     vsPrevBrew: 'نسبت به قبل',
@@ -963,7 +985,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     dataBackupSection: 'پشتیبان‌گیری و انتقال داده',
     dataBackupTitle: 'خروجی و بازیابی فایل JSON',
     dataBackupDesc:
-      'قفسه قهوه‌ها، ژورنال دم‌آوری، تنظیمات و حافظه کالیبراسیون خود را به‌صورت فایل JSON ذخیره یا بازیابی کنید.',
+      'دانه‌های قهوه، ژورنال دم‌آوری، تنظیمات و حافظه کالیبراسیون خود را به‌صورت فایل JSON ذخیره یا بازیابی کنید.',
     dataBackupCounts: (beansCount, logsCount) => `${beansCount} قهوه · ${logsCount} ثبت دم‌آوری`,
     exportJsonBtn: 'خروجی JSON',
     importJsonBtn: 'ورود JSON',
@@ -986,6 +1008,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     footerLinkMitLicense: 'مجوز MIT',
     footerLinkGitHub: 'گیت‌هاب',
     footerLinkReportIssue: 'گزارش خطا',
+    grindSubtitleC40: 'بر اساس کوماندانته C40 · ۳۰ میکرومتر به ازای هر کلیک',
+    grindSubtitleRedClix: 'بر اساس کوماندانته C40 Red Clix · ۱۵ میکرومتر به ازای هر کلیک',
+    grinderSection: 'آسیاب پیش‌فرض',
+    grinderC40Name: 'Comandante C40',
+    grinderC40Short: 'C40',
+    grinderC40Desc: 'شفت استاندارد · ۳۰ میکرومتر به ازای هر کلیک',
+    grinderRedClixName: 'Comandante C40 Red Clix',
+    grinderRedClixShort: 'Red Clix',
+    grinderRedClixDesc: 'شفت RX35 · ۱۵ میکرومتر به ازای هر کلیک (دقت ۲ برابر)',
     aria: {
       primaryNav: 'ناوبری اصلی',
       mobileNav: 'ناوبری موبایل',
@@ -1012,6 +1043,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       archiveBeanFor: (name) => `بایگانی ${name}`,
       restoreBeanFor: (name) => `بازیابی ${name}`,
       footerLinks: 'لینک‌های پروژه',
+      selectGrinder: 'انتخاب مدل آسیاب کوماندانته',
+      ratioInput: 'مقدار نسبت دم‌آوری',
     },
   },
 };

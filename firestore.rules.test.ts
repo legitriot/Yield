@@ -139,4 +139,13 @@ export const DIRTY_DOZEN_CASES: AdversarialPayloadCase[] = [
     payload: { id: 'log-rating', ownerId: 'user-1', rating: 99 },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    id: 13,
+    name: 'Invalid enum value for grinderModel',
+    path: '/users/user-1',
+    operation: 'update',
+    auth: { uid: 'user-1', email_verified: true },
+    payload: { grinderModel: 'c40-invalid-axle' },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

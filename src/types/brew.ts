@@ -1,6 +1,16 @@
 export type Language = 'en' | 'fa';
 export type ThemeMode = 'light' | 'dark' | 'pastel' | 'system';
 export type UnitSystem = 'metric' | 'imperial';
+export type GrinderModel = 'c40' | 'c40-redclix';
+
+export interface GrinderSpec {
+  id: GrinderModel;
+  name: string;
+  shortName: string;
+  micronsPerClick: number;
+  clickMultiplier: number;
+  maxClicks: number;
+}
 
 export type BrewMethodId =
   | 'v60'
@@ -110,6 +120,7 @@ export interface DialInSnapshot {
   recipeId: string;
   grindLevel: GrindLevelId;
   grinderClicks: number;
+  grinderModel?: GrinderModel;
   doseGrams: number;
   ratio: number;
   waterTempC: number;
@@ -131,6 +142,7 @@ export interface BrewLogEntry {
   waterTempC: number;
   grindLevel: GrindLevelId;
   grinderClicks: number;
+  grinderModel?: GrinderModel;
   actualTimeSec: number;
   targetTimeSec: number;
   balance: ExtractionBalance;

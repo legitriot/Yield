@@ -19,5 +19,5 @@
 8. **Client-Forged Timestamp**: User `u1` creates `/users/u1/logs/l1` with a backdated `createdAt` instead of `request.time`.
 9. **Immutable Field Tampering**: User `u1` updates `/users/u1/logs/l1` trying to alter `createdAt`, `ownerId`, or `doseGrams`.
 10. **Value Poisoning on Allowed Update Field**: User `u1` updates `notes` on `/users/u1/logs/l1` with a 5,000-character string or numeric type.
-11. **Invalid Enum Injection**: User `u1` creates a brew log with `methodId: "unknown-brewer"` or `balance: "perfect"`.
+11. **Invalid Enum Injection**: User `u1` creates a brew log or updates preferences with `methodId: "unknown-brewer"`, `balance: "perfect"`, or `grinderModel: "unknown-grinder"`.
 12. **Out-of-Bounds Metric Injection**: User `u1` creates a brew log with `rating: 99` or `doseGrams: -10`.

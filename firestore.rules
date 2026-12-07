@@ -79,6 +79,10 @@ service cloud.firestore {
       ];
     }
 
+    function isValidGrinderModel(model) {
+      return model is string && model in ['c40', 'c40-redclix'];
+    }
+
     function isValidBeanProcess(process) {
       return process is string && process in ['washed', 'natural', 'honey', 'anaerobic'];
     }
@@ -107,6 +111,7 @@ service cloud.firestore {
           'darkMode',
           'theme',
           'unitSystem',
+          'grinderModel',
           'pinnedMethods',
           'activeMethodId',
           'activeRecipeId',
@@ -124,6 +129,7 @@ service cloud.firestore {
         && data.darkMode is bool
         && (!('theme' in data) || (data.theme is string && data.theme in ['light', 'dark', 'pastel', 'system']))
         && (!('unitSystem' in data) || (data.unitSystem is string && data.unitSystem in ['metric', 'imperial']))
+        && (!('grinderModel' in data) || isValidGrinderModel(data.grinderModel))
         && (!('pinnedMethods' in data) || isValidPinnedMethods(data.pinnedMethods))
         && data.seededDefaults is bool
         && (!('activeMethodId' in data) || isValidMethodId(data.activeMethodId))
@@ -237,6 +243,7 @@ service cloud.firestore {
           'waterTempC',
           'grindLevel',
           'grinderClicks',
+          'grinderModel',
           'actualTimeSec',
           'targetTimeSec',
           'balance',
@@ -290,6 +297,7 @@ service cloud.firestore {
         && data.grinderClicks is number
         && data.grinderClicks >= 0
         && data.grinderClicks <= 200
+        && (!('grinderModel' in data) || isValidGrinderModel(data.grinderModel))
         && data.actualTimeSec is number
         && data.actualTimeSec >= 1
         && data.actualTimeSec <= 3600
@@ -330,6 +338,7 @@ service cloud.firestore {
             'darkMode',
             'theme',
             'unitSystem',
+            'grinderModel',
             'pinnedMethods',
             'activeMethodId',
             'activeRecipeId',

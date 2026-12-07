@@ -3,7 +3,6 @@ import {
   ArchiveRestore,
   ArrowUpRight,
   Check,
-  Cloud,
   Pencil,
   Plus,
   Search,
@@ -11,12 +10,13 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { BREW_METHODS } from '../data/recipes';
+import { BREW_METHODS, convertGrinderClicks } from '../data/recipes';
 import { TRANSLATIONS, getRecipeLocalized } from '../i18n/translations';
 import {
   BrewLogEntry,
   BrewMethodId,
   CoffeeBean,
+  GrinderModel,
   Language,
   UnitSystem,
 } from '../types/brew';
@@ -33,14 +33,12 @@ import { MethodIcon } from './MethodIcon';
 interface BrewJournalProps {
   lang: Language;
   unitSystem: UnitSystem;
+  grinderModel: GrinderModel;
   logs: BrewLogEntry[];
   beans: CoffeeBean[];
   activeBeanId: string;
   activeMethodId: BrewMethodId;
-  isSignedIn: boolean;
-  isSigningIn?: boolean;
   isCloudLoading?: boolean;
-  onSignIn: () => void;
   onOpenAddBean: () => void;
   onEditBean: (bean: CoffeeBean) => void;
   onSelectBeanForBrew: (beanId: string) => void;
@@ -56,14 +54,12 @@ interface BrewJournalProps {
 export function BrewJournal({
   lang,
   unitSystem,
+  grinderModel,
   logs,
   beans,
   activeBeanId,
   activeMethodId,
-  isSignedIn,
-  isSigningIn = false,
   isCloudLoading = false,
-  onSignIn,
   onOpenAddBean,
   onEditBean,
   onSelectBeanForBrew,
@@ -170,7 +166,11 @@ export function BrewJournal({
     if (!prev) return [];
     const deltas: string[] = [];
 
-    const clickDiff = entry.grinderClicks - prev.grinderClicks;
+    const entryModel: GrinderModel = entry.grinderModel ?? 'c40';
+    const prevModel: GrinderModel = prev.grinderModel ?? 'c40';
+    const entryClicksNorm = convertGrinderClicks(entry.grinderClicks, entryModel, grinderModel);
+    const prevClicksNorm = convertGrinderClicks(prev.grinderClicks, prevModel, grinderModel);
+    const clickDiff = entryClicksNorm - prevClicksNorm;
     if (clickDiff !== 0) {
       deltas.push(`${clickDiff > 0 ? '+' : ''}${clickDiff} ${t.clicksShort}`);
     }
@@ -237,27 +237,6 @@ export function BrewJournal({
           </button>
         </div>
       </div>
-
-      {/* Cloud Sync Prompt Banner (Only Shown When Signed Out) */}
-      {!isSignedIn && (
-        <div className="rounded-2xl border border-line bg-surface-muted px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <Cloud className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink">{t.cloudSyncBannerTitle}</p>
-              <p className="mt-0.5 text-xs text-ink-muted">{t.cloudSyncBannerHint}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={isSigningIn}
-            onClick={onSignIn}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-accent text-accent-ink text-xs font-semibold hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed transition-all whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {isSigningIn ? t.signingIn : t.signInGoogle}
-          </button>
-        </div>
-      )}
 
       {/* Initial Cloud Hydration Skeleton */}
       {isCloudLoading ? (
@@ -644,7 +623,11 @@ export function BrewJournal({
                           <span aria-hidden="true">·</span>
                           <span>
                             {t.grindNames[entry.grindLevel].shortLabel} ({entry.grinderClicks}{' '}
-                            {t.clicksShort})
+                            {t.clicksShort} ·{' '}
+                            {entry.grinderModel === 'c40-redclix'
+                              ? t.grinderRedClixShort
+                              : t.grinderC40Short}
+                            )
                           </span>
                           <span aria-hidden="true">·</span>
                           <span dir="ltr" className="font-mono inline-block">

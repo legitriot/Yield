@@ -15,11 +15,7 @@ import { AppFooter } from './components/AppFooter';
 import { BrewConfigurator } from './components/BrewConfigurator';
 import { BrewJournal } from './components/BrewJournal';
 import { LogBrewModal } from './components/LogBrewModal';
-import {
-  IOSInstallGuideModal,
-  OfflineNotice,
-  PWAInstallHeaderButton,
-} from './components/PWAInstallControls';
+import { OfflineNotice } from './components/PWAInstallControls';
 import { SettingsPage } from './components/SettingsPage';
 import { ActiveTimerBannerState, StepTimerList } from './components/StepTimerList';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -28,7 +24,10 @@ import {
   INITIAL_COFFEE_BEANS,
   INITIAL_SAMPLE_LOGS,
   calculateBrewSteps,
+  convertGrinderClicks,
   getGrindById,
+  getGrindClickRangeForGrinder,
+  getGrindDefaultClicksForGrinder,
   getRecipeById,
   getRecipeDurationSec,
   getRecipesForMethod,
@@ -61,6 +60,7 @@ import {
   BrewMethodId,
   CoffeeBean,
   DialInSnapshot,
+  GrinderModel,
   GrindLevelId,
   Language,
   ThemeMode,
@@ -138,9 +138,12 @@ export default function App() {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-color-scheme: dark)').matches
   );
+  const initialGrinderModel: GrinderModel =
+    initialGuest?.grinderModel === 'c40-redclix' ? 'c40-redclix' : 'c40';
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(
     initialGuest?.unitSystem === 'imperial' ? 'imperial' : 'metric'
   );
+  const [grinderModel, setGrinderModel] = useState<GrinderModel>(initialGrinderModel);
   const [pinnedMethods, setPinnedMethods] = useState<BrewMethodId[]>(
     initialGuest?.pinnedMethods && initialGuest.pinnedMethods.length > 0
       ? initialGuest.pinnedMethods
@@ -157,7 +160,6 @@ export default function App() {
   const [workspaceReadyUid, setWorkspaceReadyUid] = useState<string | null>(null);
   const [cloudBeansLoaded, setCloudBeansLoaded] = useState(false);
   const [cloudLogsLoaded, setCloudLogsLoaded] = useState(false);
-  const [isIOSGuideOpen, setIsIOSGuideOpen] = useState(false);
   const [isImportingData, setIsImportingData] = useState(false);
 
   const pwa = usePWAInstall();
@@ -175,7 +177,7 @@ export default function App() {
     grinderClicks:
       typeof savedLastConfig?.grinderClicks === 'number'
         ? savedLastConfig.grinderClicks
-        : initialGrind.defaultClicks,
+        : getGrindDefaultClicksForGrinder(initialGrind.id, initialGrinderModel),
     doseGrams:
       typeof savedLastConfig?.doseGrams === 'number' && savedLastConfig.doseGrams > 0
         ? savedLastConfig.doseGrams
@@ -218,8 +220,13 @@ export default function App() {
   const stickyProgressWrapRef = useRef<HTMLDivElement | null>(null);
   const stickyProgressFillRef = useRef<HTMLDivElement | null>(null);
   const hydratedPrefsRef = useRef<boolean>(false);
+  const grinderModelRef = useRef<GrinderModel>(initialGrinderModel);
   const lastContentTabRef = useRef<'journal' | 'brew'>('brew');
   const liveElapsedSecRef = useRef<number>(0);
+
+  useEffect(() => {
+    grinderModelRef.current = grinderModel;
+  }, [grinderModel]);
 
   // Propagate fatal Firestore errors to ErrorBoundary
   if (cloudError) {
@@ -253,6 +260,7 @@ export default function App() {
       lang,
       theme,
       unitSystem,
+      grinderModel,
       pinnedMethods,
       beans,
       logs,
@@ -262,7 +270,7 @@ export default function App() {
       lastConfig: config,
       cleanedSeedDefaultsV2: true,
     });
-  }, [authReady, user, lang, theme, unitSystem, pinnedMethods, beans, logs, config]);
+  }, [authReady, user, lang, theme, unitSystem, grinderModel, pinnedMethods, beans, logs, config]);
 
   // Track Firebase Authentication state
   useEffect(() => {
@@ -301,6 +309,7 @@ export default function App() {
             lang,
             theme,
             unitSystem,
+            grinderModel,
             pinnedMethods,
             activeMethodId: config.methodId,
             activeRecipeId: config.recipeId,
@@ -372,9 +381,12 @@ export default function App() {
       user.uid,
       (prefs) => {
         if (!prefs) return;
+        const prevModel = grinderModelRef.current;
+        const nextModel = prefs.grinderModel;
         setLang(prefs.lang);
         setTheme(prefs.theme);
         setUnitSystem(prefs.unitSystem);
+        setGrinderModel(nextModel);
         setPinnedMethods(prefs.pinnedMethods);
 
         if (!hydratedPrefsRef.current) {
@@ -388,22 +400,37 @@ export default function App() {
             const targetRecipe = getRecipeById(
               savedDial?.recipeId ?? prefs.activeRecipeId ?? defaultRecipe.id
             );
-            const targetGrind = getGrindById(
-              savedDial?.grindLevel ?? targetRecipe.recommendedGrind
-            );
+            const targetGrindLevel = savedDial?.grindLevel ?? targetRecipe.recommendedGrind;
+            const resolvedClicks = savedDial
+              ? convertGrinderClicks(
+                  savedDial.grinderClicks,
+                  savedDial.grinderModel ?? 'c40',
+                  nextModel
+                )
+              : getGrindDefaultClicksForGrinder(targetGrindLevel, nextModel);
             setConfig((prev) => ({
               ...prev,
               methodId: targetMethod,
               recipeId: targetRecipe.id,
               beanId: targetBean || prev.beanId,
-              grindLevel: savedDial?.grindLevel ?? targetRecipe.recommendedGrind,
-              grinderClicks: savedDial?.grinderClicks ?? targetGrind.defaultClicks,
+              grindLevel: targetGrindLevel,
+              grinderClicks: resolvedClicks,
               doseGrams: savedDial?.doseGrams ?? targetRecipe.defaultDose,
               ratio: savedDial?.ratio ?? targetRecipe.ratio,
               waterTempC: savedDial?.waterTempC ?? targetRecipe.waterTempC,
               targetTimeSec: savedDial?.targetTimeSec ?? getRecipeDurationSec(targetRecipe),
             }));
+          } else if (nextModel !== prevModel) {
+            setConfig((prev) => ({
+              ...prev,
+              grinderClicks: convertGrinderClicks(prev.grinderClicks, prevModel, nextModel),
+            }));
           }
+        } else if (nextModel !== prevModel) {
+          setConfig((prev) => ({
+            ...prev,
+            grinderClicks: convertGrinderClicks(prev.grinderClicks, prevModel, nextModel),
+          }));
         }
       },
       (err) => {
@@ -589,7 +616,12 @@ export default function App() {
     }
   };
 
-  const saveDialInSnapshot = (beanId: string, methodId: BrewMethodId, next: BrewConfig) => {
+  const saveDialInSnapshot = (
+    beanId: string,
+    methodId: BrewMethodId,
+    next: BrewConfig,
+    modelOverride?: GrinderModel
+  ) => {
     const key = makeDialInKey(beanId, methodId);
     setDialInByKey((prev) => ({
       ...prev,
@@ -597,6 +629,7 @@ export default function App() {
         recipeId: next.recipeId,
         grindLevel: next.grindLevel,
         grinderClicks: next.grinderClicks,
+        grinderModel: modelOverride ?? grinderModel,
         doseGrams: next.doseGrams,
         ratio: next.ratio,
         waterTempC: next.waterTempC,
@@ -648,6 +681,23 @@ export default function App() {
     syncPrefsIfSignedIn({ unitSystem: nextUnitSystem });
   };
 
+  const handleChangeGrinderModel = (nextModel: GrinderModel) => {
+    if (nextModel === grinderModel) return;
+    const prevModel = grinderModel;
+    grinderModelRef.current = nextModel;
+    setGrinderModel(nextModel);
+    setConfig((prev) => {
+      const convertedClicks = convertGrinderClicks(prev.grinderClicks, prevModel, nextModel);
+      const next: BrewConfig = {
+        ...prev,
+        grinderClicks: convertedClicks,
+      };
+      saveDialInSnapshot(next.beanId, next.methodId, next, nextModel);
+      return next;
+    });
+    syncPrefsIfSignedIn({ grinderModel: nextModel });
+  };
+
   const handleSelectMethod = (methodId: BrewMethodId) => {
     if (methodId === config.methodId) return;
     const savedDial = dialInByKey[makeDialInKey(config.beanId, methodId)];
@@ -656,14 +706,21 @@ export default function App() {
       savedDial && recipes.some((r) => r.id === savedDial.recipeId)
         ? getRecipeById(savedDial.recipeId)
         : recipes[0];
-    const nextGrind = getGrindById(savedDial?.grindLevel ?? nextRecipe.recommendedGrind);
+    const nextGrindLevel = savedDial?.grindLevel ?? nextRecipe.recommendedGrind;
+    const resolvedClicks = savedDial
+      ? convertGrinderClicks(
+          savedDial.grinderClicks,
+          savedDial.grinderModel ?? 'c40',
+          grinderModel
+        )
+      : getGrindDefaultClicksForGrinder(nextGrindLevel, grinderModel);
 
     setConfig((prev) => ({
       ...prev,
       methodId,
       recipeId: nextRecipe.id,
-      grindLevel: savedDial?.grindLevel ?? nextRecipe.recommendedGrind,
-      grinderClicks: savedDial?.grinderClicks ?? nextGrind.defaultClicks,
+      grindLevel: nextGrindLevel,
+      grinderClicks: resolvedClicks,
       doseGrams: savedDial?.doseGrams ?? nextRecipe.defaultDose,
       ratio: savedDial?.ratio ?? nextRecipe.ratio,
       waterTempC: savedDial?.waterTempC ?? nextRecipe.waterTempC,
@@ -696,12 +753,17 @@ export default function App() {
     const savedDial = dialInByKey[makeDialInKey(beanId, config.methodId)];
     if (savedDial) {
       const targetRecipe = getRecipeById(savedDial.recipeId);
+      const resolvedClicks = convertGrinderClicks(
+        savedDial.grinderClicks,
+        savedDial.grinderModel ?? 'c40',
+        grinderModel
+      );
       setConfig((prev) => ({
         ...prev,
         beanId,
         recipeId: targetRecipe.id,
         grindLevel: savedDial.grindLevel,
-        grinderClicks: savedDial.grinderClicks,
+        grinderClicks: resolvedClicks,
         doseGrams: savedDial.doseGrams,
         ratio: savedDial.ratio,
         waterTempC: savedDial.waterTempC,
@@ -836,13 +898,12 @@ export default function App() {
 
   const handleSelectRecipe = (recipeId: string) => {
     const nextRecipe = getRecipeById(recipeId);
-    const nextGrind = getGrindById(nextRecipe.recommendedGrind);
     const nextConfig: BrewConfig = {
       ...config,
       methodId: nextRecipe.methodId,
       recipeId: nextRecipe.id,
       grindLevel: nextRecipe.recommendedGrind,
-      grinderClicks: nextGrind.defaultClicks,
+      grinderClicks: getGrindDefaultClicksForGrinder(nextRecipe.recommendedGrind, grinderModel),
       doseGrams: nextRecipe.defaultDose,
       ratio: nextRecipe.ratio,
       waterTempC: nextRecipe.waterTempC,
@@ -853,16 +914,16 @@ export default function App() {
     syncPrefsIfSignedIn({ activeMethodId: nextRecipe.methodId, activeRecipeId: nextRecipe.id });
   };
 
-  // Preserve custom grinderClicks if still within the selected grind tier's clickRange
+  // Preserve custom grinderClicks if still within the selected grind tier's clickRange for the active grinder
   const handleSelectGrind = (grindLevel: GrindLevelId) => {
-    const spec = getGrindById(grindLevel);
-    const [minClick, maxClick] = spec.clickRange;
+    const [minClick, maxClick] = getGrindClickRangeForGrinder(grindLevel, grinderModel);
+    const defaultClicks = getGrindDefaultClicksForGrinder(grindLevel, grinderModel);
     setConfig((prev) => {
       const keepExistingClicks = prev.grinderClicks >= minClick && prev.grinderClicks <= maxClick;
       const next: BrewConfig = {
         ...prev,
         grindLevel,
-        grinderClicks: keepExistingClicks ? prev.grinderClicks : spec.defaultClicks,
+        grinderClicks: keepExistingClicks ? prev.grinderClicks : defaultClicks,
       };
       saveDialInSnapshot(next.beanId, next.methodId, next);
       return next;
@@ -924,6 +985,7 @@ export default function App() {
         recipeId: entry.recipeId,
         grindLevel: entry.grindLevel,
         grinderClicks: entry.grinderClicks,
+        grinderModel: entry.grinderModel ?? grinderModel,
         doseGrams: entry.doseGrams,
         ratio: entry.ratio,
         waterTempC: entry.waterTempC,
@@ -945,12 +1007,17 @@ export default function App() {
 
     const nextBeanId = matchedBean?.id ?? config.beanId;
     const loadedRecipe = getRecipeById(entry.recipeId);
+    const convertedClicks = convertGrinderClicks(
+      entry.grinderClicks,
+      entry.grinderModel ?? 'c40',
+      grinderModel
+    );
     const nextConfig: BrewConfig = {
       methodId: entry.methodId,
       recipeId: entry.recipeId,
       beanId: nextBeanId || config.beanId,
       grindLevel: entry.grindLevel,
-      grinderClicks: entry.grinderClicks,
+      grinderClicks: convertedClicks,
       doseGrams: entry.doseGrams,
       ratio: entry.ratio,
       waterTempC: entry.waterTempC ?? loadedRecipe.waterTempC,
@@ -1025,6 +1092,7 @@ export default function App() {
         lang,
         theme,
         unitSystem,
+        grinderModel,
         pinnedMethods,
         activeMethodId: config.methodId,
         activeRecipeId: config.recipeId,
@@ -1074,6 +1142,16 @@ export default function App() {
       if (prefs?.lang) setLang(prefs.lang);
       if (prefs?.theme) setTheme(prefs.theme);
       if (prefs?.unitSystem) setUnitSystem(prefs.unitSystem);
+      if (prefs?.grinderModel && prefs.grinderModel !== grinderModel) {
+        const prevModel = grinderModel;
+        const nextModel = prefs.grinderModel;
+        grinderModelRef.current = nextModel;
+        setGrinderModel(nextModel);
+        setConfig((prev) => ({
+          ...prev,
+          grinderClicks: convertGrinderClicks(prev.grinderClicks, prevModel, nextModel),
+        }));
+      }
       if (prefs?.pinnedMethods && prefs.pinnedMethods.length > 0) {
         setPinnedMethods(prefs.pinnedMethods);
       }
@@ -1126,14 +1204,8 @@ export default function App() {
             type="button"
             onClick={() => navigateToTab('brew')}
             dir="ltr"
-            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <img
-              src={`${import.meta.env.BASE_URL}favicon.ico`}
-              alt=""
-              aria-hidden="true"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-md object-contain shrink-0"
-            />
             <span>
               Yield<span className="text-accent">.</span>
             </span>
@@ -1170,19 +1242,8 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Zone 3: Top-Right Install Trigger (when installable) + Raised Accent Log CTA + Settings Gear */}
+          {/* Zone 3: Raised Accent Log CTA + Settings Gear */}
           <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallHeaderButton
-              lang={lang}
-              isInstallable={pwa.isInstallable}
-              isInstalled={pwa.isInstalled}
-              isIOS={pwa.isIOS}
-              isPrompting={pwa.isPrompting}
-              onInstall={() => {
-                void handleInstallPWA();
-              }}
-              onOpenIOSGuide={() => setIsIOSGuideOpen(true)}
-            />
 
             <button
               type="button"
@@ -1294,18 +1355,17 @@ export default function App() {
             lang={lang}
             theme={theme}
             unitSystem={unitSystem}
+            grinderModel={grinderModel}
             pinnedMethods={pinnedMethods}
             authReady={authReady}
             user={user}
             isSigningIn={isSigningIn}
             pwaInstallable={pwa.isInstallable}
             pwaInstalled={pwa.isInstalled}
-            pwaIsIOS={pwa.isIOS}
             pwaPrompting={pwa.isPrompting}
             onInstallPWA={() => {
               void handleInstallPWA();
             }}
-            onOpenIOSInstallGuide={() => setIsIOSGuideOpen(true)}
             beansCount={beans.length}
             logsCount={logs.length}
             isImportingData={isImportingData}
@@ -1316,6 +1376,7 @@ export default function App() {
             onSignOut={handleSignOut}
             onChangeTheme={handleChangeTheme}
             onChangeUnitSystem={handleChangeUnitSystem}
+            onChangeGrinderModel={handleChangeGrinderModel}
             onChangeLang={handleChangeLang}
             onTogglePinMethod={handleTogglePinMethod}
           />
@@ -1326,14 +1387,12 @@ export default function App() {
           <BrewJournal
             lang={lang}
             unitSystem={unitSystem}
+            grinderModel={grinderModel}
             logs={logs}
             beans={beans}
             activeBeanId={config.beanId}
             activeMethodId={config.methodId}
-            isSignedIn={Boolean(user)}
-            isSigningIn={isSigningIn}
             isCloudLoading={isCloudLoading}
-            onSignIn={handleSignIn}
             onOpenAddBean={() => openAddBeanModal('journal')}
             onEditBean={openEditBeanModal}
             onSelectBeanForBrew={handleSelectBeanFromJournal}
@@ -1415,6 +1474,7 @@ export default function App() {
                 <BrewConfigurator
                   lang={lang}
                   unitSystem={unitSystem}
+                  grinderModel={grinderModel}
                   pinnedMethods={pinnedMethods}
                   config={config}
                   beans={activeBeans}
@@ -1431,6 +1491,7 @@ export default function App() {
                   onArchiveBean={handleArchiveBean}
                   onSelectRecipe={handleSelectRecipe}
                   onSelectGrind={handleSelectGrind}
+                  onChangeGrinderModel={handleChangeGrinderModel}
                   onChangeClicks={handleChangeClicks}
                   onChangeDose={handleChangeDose}
                   onChangeRatio={handleChangeRatio}
@@ -1562,6 +1623,7 @@ export default function App() {
         isOpen={isLogModalOpen}
         lang={lang}
         unitSystem={unitSystem}
+        grinderModel={grinderModel}
         config={config}
         beans={activeBeans}
         recipe={activeRecipe}
@@ -1583,13 +1645,6 @@ export default function App() {
           setEditingBean(null);
         }}
         onSave={handleSaveBean}
-      />
-
-      {/* iOS Safari Add-to-Home-Screen Guide Sheet */}
-      <IOSInstallGuideModal
-        isOpen={isIOSGuideOpen}
-        lang={lang}
-        onClose={() => setIsIOSGuideOpen(false)}
       />
 
       {/* Subtle Floating Notice Only When Offline */}

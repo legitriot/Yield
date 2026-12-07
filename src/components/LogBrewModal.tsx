@@ -8,6 +8,7 @@ import {
   BrewRecipe,
   CoffeeBean,
   ExtractionBalance,
+  GrinderModel,
   Language,
   UnitSystem,
 } from '../types/brew';
@@ -27,6 +28,7 @@ interface LogBrewModalProps {
   isOpen: boolean;
   lang: Language;
   unitSystem: UnitSystem;
+  grinderModel: GrinderModel;
   config: BrewConfig;
   beans: CoffeeBean[];
   recipe: BrewRecipe;
@@ -44,6 +46,7 @@ export function LogBrewModal({
   isOpen,
   lang,
   unitSystem,
+  grinderModel,
   config,
   beans,
   recipe,
@@ -158,6 +161,7 @@ export function LogBrewModal({
       waterTempC: config.waterTempC,
       grindLevel: config.grindLevel,
       grinderClicks: config.grinderClicks,
+      grinderModel,
       actualTimeSec: parsedTime,
       targetTimeSec,
       balance,
@@ -200,7 +204,8 @@ export function LogBrewModal({
               <span dir="ltr" className="font-mono inline-block">
                 {formatWeight(config.doseGrams, unitSystem)}
               </span>{' '}
-              · {t.grindNames[config.grindLevel].shortLabel} ({config.grinderClicks} {t.clicksShort})
+              · {t.grindNames[config.grindLevel].shortLabel} ({config.grinderClicks} {t.clicksShort}{' '}
+              · {grinderModel === 'c40-redclix' ? t.grinderRedClixShort : t.grinderC40Short})
             </p>
           </div>
           <button

@@ -6,6 +6,7 @@ import {
   CoffeeBean,
   DialInSnapshot,
   ExtractionBalance,
+  GrinderModel,
   GrindLevelId,
   Language,
   ThemeMode,
@@ -16,6 +17,7 @@ export interface YieldBackupPreferences {
   lang?: Language;
   theme?: ThemeMode;
   unitSystem?: UnitSystem;
+  grinderModel?: GrinderModel;
   pinnedMethods?: BrewMethodId[];
   activeMethodId?: BrewMethodId;
   activeRecipeId?: string;
@@ -50,6 +52,7 @@ const VALID_METHODS = new Set<BrewMethodId>([
 ]);
 const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'pastel', 'system']);
 const VALID_UNITS = new Set<UnitSystem>(['metric', 'imperial']);
+const VALID_GRINDER_MODELS = new Set<GrinderModel>(['c40', 'c40-redclix']);
 const VALID_GRINDS = new Set<GrindLevelId>([
   'extra-fine',
   'fine',
@@ -153,7 +156,10 @@ function sanitizeBrewLog(raw: unknown, index: number): BrewLogEntry | null {
     grindLevel: VALID_GRINDS.has(record.grindLevel as GrindLevelId)
       ? (record.grindLevel as GrindLevelId)
       : 'medium-fine',
-    grinderClicks: clampNumber(record.grinderClicks, 0, 200, 21),
+    grinderClicks: clampNumber(record.grinderClicks, 0, 200, 20),
+    grinderModel: VALID_GRINDER_MODELS.has(record.grinderModel as GrinderModel)
+      ? (record.grinderModel as GrinderModel)
+      : undefined,
     actualTimeSec: clampNumber(record.actualTimeSec, 1, 3600, 180),
     targetTimeSec: clampNumber(record.targetTimeSec, 1, 3600, 180),
     balance: VALID_BALANCES.has(record.balance as ExtractionBalance)
@@ -172,6 +178,9 @@ function sanitizePreferences(raw: unknown): YieldBackupPreferences | undefined {
   if (p.lang === 'en' || p.lang === 'fa') prefs.lang = p.lang;
   if (VALID_THEMES.has(p.theme as ThemeMode)) prefs.theme = p.theme as ThemeMode;
   if (VALID_UNITS.has(p.unitSystem as UnitSystem)) prefs.unitSystem = p.unitSystem as UnitSystem;
+  if (VALID_GRINDER_MODELS.has(p.grinderModel as GrinderModel)) {
+    prefs.grinderModel = p.grinderModel as GrinderModel;
+  }
 
   if (Array.isArray(p.pinnedMethods)) {
     const unique: BrewMethodId[] = [];
@@ -217,7 +226,10 @@ function sanitizeDialInMap(raw: unknown): Record<string, DialInSnapshot> | undef
       grindLevel: VALID_GRINDS.has(s.grindLevel as GrindLevelId)
         ? (s.grindLevel as GrindLevelId)
         : 'medium-fine',
-      grinderClicks: clampNumber(s.grinderClicks, 0, 200, 21),
+      grinderClicks: clampNumber(s.grinderClicks, 0, 200, 20),
+      grinderModel: VALID_GRINDER_MODELS.has(s.grinderModel as GrinderModel)
+        ? (s.grinderModel as GrinderModel)
+        : undefined,
       doseGrams: clampNumber(s.doseGrams, 1, 250, 15),
       ratio: clampNumber(s.ratio, 0.5, 30, 16),
       waterTempC: clampNumber(s.waterTempC, 0, 100, 93),

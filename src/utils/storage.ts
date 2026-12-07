@@ -4,6 +4,7 @@ import {
   BrewMethodId,
   CoffeeBean,
   DialInSnapshot,
+  GrinderModel,
   Language,
   ThemeMode,
   UnitSystem,
@@ -17,6 +18,7 @@ export interface GuestWorkspaceState {
   lang?: Language;
   theme?: ThemeMode;
   unitSystem?: UnitSystem;
+  grinderModel?: GrinderModel;
   pinnedMethods?: BrewMethodId[];
   beans?: CoffeeBean[];
   logs?: BrewLogEntry[];

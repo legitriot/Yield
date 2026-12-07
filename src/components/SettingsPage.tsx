@@ -12,6 +12,7 @@ import {
   Monitor,
   Pin,
   Ruler,
+  SlidersHorizontal,
   Smartphone,
   SunMoon,
   Upload,
@@ -19,7 +20,7 @@ import {
 import { ChangeEvent, useRef, useState } from 'react';
 import { BREW_METHODS } from '../data/recipes';
 import { TRANSLATIONS } from '../i18n/translations';
-import { BrewMethodId, Language, ThemeMode, UnitSystem } from '../types/brew';
+import { BrewMethodId, GrinderModel, Language, ThemeMode, UnitSystem } from '../types/brew';
 import {
   BackupImportMode,
   MAX_BACKUP_FILE_BYTES,
@@ -32,16 +33,15 @@ interface SettingsPageProps {
   lang: Language;
   theme: ThemeMode;
   unitSystem: UnitSystem;
+  grinderModel: GrinderModel;
   pinnedMethods: BrewMethodId[];
   authReady: boolean;
   isSigningIn?: boolean;
   user: User | null;
   pwaInstallable: boolean;
   pwaInstalled: boolean;
-  pwaIsIOS: boolean;
   pwaPrompting: boolean;
   onInstallPWA: () => void;
-  onOpenIOSInstallGuide: () => void;
   beansCount: number;
   logsCount: number;
   isImportingData?: boolean;
@@ -52,6 +52,7 @@ interface SettingsPageProps {
   onSignOut: () => void;
   onChangeTheme: (theme: ThemeMode) => void;
   onChangeUnitSystem: (unitSystem: UnitSystem) => void;
+  onChangeGrinderModel: (grinderModel: GrinderModel) => void;
   onChangeLang: (lang: Language) => void;
   onTogglePinMethod: (methodId: BrewMethodId) => void;
 }
@@ -70,16 +71,15 @@ export function SettingsPage({
   lang,
   theme,
   unitSystem,
+  grinderModel,
   pinnedMethods,
   authReady,
   isSigningIn = false,
   user,
   pwaInstallable,
   pwaInstalled,
-  pwaIsIOS,
   pwaPrompting,
   onInstallPWA,
-  onOpenIOSInstallGuide,
   beansCount,
   logsCount,
   isImportingData = false,
@@ -90,6 +90,7 @@ export function SettingsPage({
   onSignOut,
   onChangeTheme,
   onChangeUnitSystem,
+  onChangeGrinderModel,
   onChangeLang,
   onTogglePinMethod,
 }: SettingsPageProps) {
@@ -401,7 +402,7 @@ export function SettingsPage({
               <p className="mt-1 text-xs text-ink-muted leading-relaxed">
                 {pwaInstalled ? t.pwaInstalledDesc : t.pwaCardDesc}
               </p>
-              {!pwaInstalled && !pwaInstallable && !pwaIsIOS && (
+              {!pwaInstalled && !pwaInstallable && (
                 <p className="mt-2 text-xs font-medium text-ink">{t.pwaBrowserFallbackHint}</p>
               )}
             </div>
@@ -421,15 +422,6 @@ export function SettingsPage({
             >
               <Download className="w-4 h-4" />
               <span>{pwaPrompting ? t.pwaInstalling : t.pwaInstallBtn}</span>
-            </button>
-          ) : pwaIsIOS ? (
-            <button
-              type="button"
-              onClick={onOpenIOSInstallGuide}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>{t.pwaIosInstallBtn}</span>
             </button>
           ) : null}
         </div>
@@ -546,7 +538,60 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* 4. Language Selection (English / Persian) */}
+      {/* Default Grinder Selection (Comandante C40 vs Comandante C40 Red Clix) */}
+      <section aria-labelledby="settings-grinder" className="pt-6 border-t border-line space-y-3">
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4 text-accent" />
+          <h2 id="settings-grinder" className="text-sm font-semibold tracking-tight text-ink">
+            {t.grinderSection}
+          </h2>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-labelledby="settings-grinder"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+        >
+          {(
+            [
+              {
+                id: 'c40' as GrinderModel,
+                title: t.grinderC40Name,
+                desc: t.grinderC40Desc,
+              },
+              {
+                id: 'c40-redclix' as GrinderModel,
+                title: t.grinderRedClixName,
+                desc: t.grinderRedClixDesc,
+              },
+            ] as const
+          ).map((item) => {
+            const isSelected = grinderModel === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => onChangeGrinderModel(item.id)}
+                className={`p-4 rounded-2xl text-start transition-all duration-200 ease-out active:scale-[0.99] cursor-pointer flex items-center justify-between gap-3 ${
+                  isSelected
+                    ? 'bg-accent-soft border border-accent shadow-[inset_0_0_0_1px_var(--yield-accent)]'
+                    : 'bg-surface border border-line hover:border-line-strong'
+                }`}
+              >
+                <div>
+                  <div className="text-sm font-semibold text-ink">{item.title}</div>
+                  <div className="mt-0.5 text-xs text-ink-muted">{item.desc}</div>
+                </div>
+                {isSelected && <Check className="w-4 h-4 text-accent shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Language Selection (English / Persian) */}
       <section aria-labelledby="settings-language" className="pt-6 border-t border-line space-y-3">
         <div className="flex items-center gap-2">
           <Languages className="w-4 h-4 text-accent" />

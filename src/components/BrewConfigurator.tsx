@@ -4,7 +4,9 @@ import {
   BREW_METHODS,
   GRIND_LEVELS,
   GRIND_ORDER,
+  clicksToMicrons,
   getGrindById,
+  getGrinderSpec,
   getRecipeDurationSec,
   getRecipesForMethod,
 } from '../data/recipes';
@@ -15,6 +17,7 @@ import {
   BrewMethodId,
   BrewRecipe,
   CoffeeBean,
+  GrinderModel,
   GrindLevelId,
   Language,
   UnitSystem,
@@ -38,6 +41,7 @@ import { MethodIcon } from './MethodIcon';
 interface BrewConfiguratorProps {
   lang: Language;
   unitSystem: UnitSystem;
+  grinderModel: GrinderModel;
   pinnedMethods: BrewMethodId[];
   config: BrewConfig;
   beans: CoffeeBean[];
@@ -54,6 +58,7 @@ interface BrewConfiguratorProps {
   onArchiveBean: (beanId: string) => void;
   onSelectRecipe: (recipeId: string) => void;
   onSelectGrind: (grindLevel: GrindLevelId) => void;
+  onChangeGrinderModel: (grinderModel: GrinderModel) => void;
   onChangeClicks: (clicks: number) => void;
   onChangeDose: (dose: number) => void;
   onChangeRatio: (ratio: number) => void;
@@ -70,6 +75,7 @@ const UNSELECTED_CONFIG_SURFACE =
 export function BrewConfigurator({
   lang,
   unitSystem,
+  grinderModel,
   pinnedMethods,
   config,
   beans,
@@ -86,6 +92,7 @@ export function BrewConfigurator({
   onArchiveBean,
   onSelectRecipe,
   onSelectGrind,
+  onChangeGrinderModel,
   onChangeClicks,
   onChangeDose,
   onChangeRatio,
@@ -97,10 +104,15 @@ export function BrewConfigurator({
 
   const doseDisplayValue = gramsToUnitValue(config.doseGrams, unitSystem);
   const doseUnitSuffix = unitSystem === 'imperial' ? 'oz' : 'g';
-  const doseButtonStepGrams = activeRecipe.doseStep;
+  const doseButtonStepGrams = 0.5;
 
   const [doseText, setDoseText] = useState<string>(String(doseDisplayValue));
   const [isDoseFocused, setIsDoseFocused] = useState(false);
+
+  const formatRatioInputValue = (ratio: number) =>
+    Number.isInteger(ratio) ? String(ratio) : String(Number(ratio.toFixed(2)));
+  const [ratioText, setRatioText] = useState<string>(formatRatioInputValue(config.ratio));
+  const [isRatioFocused, setIsRatioFocused] = useState(false);
 
   const displayTempValue = celsiusToDisplayTemp(config.waterTempC, unitSystem);
   const tempUnitSuffix = unitSystem === 'imperial' ? '°F' : '°C';
@@ -117,6 +129,12 @@ export function BrewConfigurator({
   }, [doseDisplayValue, isDoseFocused]);
 
   useEffect(() => {
+    if (!isRatioFocused) {
+      setRatioText(formatRatioInputValue(config.ratio));
+    }
+  }, [config.ratio, isRatioFocused]);
+
+  useEffect(() => {
     if (!isTempFocused) {
       setTempText(String(displayTempValue));
     }
@@ -130,6 +148,8 @@ export function BrewConfigurator({
 
   const methodRecipes = getRecipesForMethod(config.methodId);
   const selectedGrind = getGrindById(config.grindLevel);
+  const grinderSpec = getGrinderSpec(grinderModel);
+  const liveMicrons = clicksToMicrons(config.grinderClicks, grinderModel);
   const recommendedGrindLabel = t.grindNames[activeRecipe.recommendedGrind].shortLabel;
 
   const visiblePinnedMethods = BREW_METHODS.filter((m) => pinnedMethods.includes(m.id));
@@ -161,6 +181,14 @@ export function BrewConfigurator({
     celsiusToDisplayTemp(activeRecipe.waterTempC, unitSystem);
   const isTimeCustomized = Math.round(config.targetTimeSec) !== Math.round(defaultRecipeDurationSec);
 
+  const stepDoseGrams = (direction: -1 | 1) => {
+    const next = Math.min(
+      250,
+      Math.max(1, Number((config.doseGrams + direction * doseButtonStepGrams).toFixed(2)))
+    );
+    onChangeDose(next);
+  };
+
   const commitDoseDraft = (raw: string) => {
     const normalized = normalizeNumericText(raw).trim();
     const parsed = parseFloat(normalized);
@@ -170,6 +198,32 @@ export function BrewConfigurator({
       setDoseText(String(gramsToUnitValue(grams, unitSystem)));
     } else {
       setDoseText(String(doseDisplayValue));
+    }
+  };
+
+  const stepRatio = (direction: -1 | 1) => {
+    let rawNext: number;
+    if (ratioStep === 0.5) {
+      rawNext =
+        direction > 0
+          ? Math.floor(config.ratio * 2 + 1e-6) / 2 + 0.5
+          : Math.ceil(config.ratio * 2 - 1e-6) / 2 - 0.5;
+    } else {
+      rawNext = Number((config.ratio + direction * ratioStep).toFixed(1));
+    }
+    const clamped = Math.min(maxRatio, Math.max(minRatio, Number(rawNext.toFixed(2))));
+    onChangeRatio(clamped);
+  };
+
+  const commitRatioDraft = (raw: string) => {
+    const normalized = normalizeNumericText(raw).trim();
+    const parsed = parseFloat(normalized);
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      const clamped = Math.min(maxRatio, Math.max(minRatio, Number(parsed.toFixed(2))));
+      onChangeRatio(clamped);
+      setRatioText(formatRatioInputValue(clamped));
+    } else {
+      setRatioText(formatRatioInputValue(config.ratio));
     }
   };
 
@@ -289,7 +343,9 @@ export function BrewConfigurator({
                 </div>
                 <div dir="ltr" className="font-mono text-[11px] text-ink-muted tabular-nums truncate mt-0.5">
                   {formatWeight(lastBeanLog.doseGrams, unitSystem)} · {formatRatio(lastBeanLog.ratio)} ·{' '}
-                  {lastBeanLog.grinderClicks} {t.clicksShort} · {formatSeconds(lastBeanLog.actualTimeSec)}
+                  {lastBeanLog.grinderClicks} {t.clicksShort}
+                  {lastBeanLog.grinderModel === 'c40-redclix' ? ` (${t.grinderRedClixShort})` : ''} ·{' '}
+                  {formatSeconds(lastBeanLog.actualTimeSec)}
                 </div>
               </div>
             </div>
@@ -507,13 +563,46 @@ export function BrewConfigurator({
 
       {/* 04. Grind Size & Clicks */}
       <section aria-labelledby="section-grind" className="pt-6 border-t border-line">
-        <div className="flex items-baseline justify-between gap-2 mb-3">
-          <h2 id="section-grind" className="text-sm font-semibold tracking-tight text-ink">
-            {t.sectionGrind}
-          </h2>
-          <span dir="ltr" className="text-xs text-ink-muted font-mono tabular-nums">
-            {selectedGrind.microns}
-          </span>
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="min-w-0">
+            <h2 id="section-grind" className="text-sm font-semibold tracking-tight text-ink">
+              {t.sectionGrind}
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {grinderModel === 'c40-redclix' ? t.grindSubtitleRedClix : t.grindSubtitleC40}
+            </p>
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label={t.aria.selectGrinder}
+            className="inline-flex items-center p-0.5 rounded-lg border border-line bg-surface-muted shrink-0"
+          >
+            {(
+              [
+                { id: 'c40' as GrinderModel, label: t.grinderC40Short },
+                { id: 'c40-redclix' as GrinderModel, label: t.grinderRedClixShort },
+              ] as const
+            ).map((option) => {
+              const active = grinderModel === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onChangeGrinderModel(option.id)}
+                  className={`min-h-[36px] px-2.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-surface text-ink shadow-sm border border-line'
+                      : 'text-ink-muted hover:text-ink border border-transparent'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div
@@ -548,12 +637,22 @@ export function BrewConfigurator({
             );
           })}
         </div>
-        <p className="mt-1.5 text-[11px] text-ink-muted">{t.recommendedGrindLegend}</p>
+        <div className="mt-1.5 flex items-baseline justify-between gap-2">
+          <p className="text-[11px] text-ink-muted">{t.recommendedGrindLegend}</p>
+          <span dir="ltr" className="text-[11px] text-ink-muted font-mono tabular-nums shrink-0">
+            {selectedGrind.microns}
+          </span>
+        </div>
 
         {/* Fine Grinder Setting Stepper */}
         <div className="mt-2.5 flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line">
           <div className="min-w-0">
-            <div className="text-xs font-medium text-ink">{t.grinderSetting}</div>
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-xs font-medium text-ink truncate">{t.grinderSetting}</span>
+              <span dir="ltr" className="font-mono text-xs text-ink-muted tabular-nums shrink-0">
+                ~{liveMicrons} μm
+              </span>
+            </div>
             <div className="text-xs text-ink-muted truncate">{grindNote}</div>
           </div>
 
@@ -561,8 +660,9 @@ export function BrewConfigurator({
             <button
               type="button"
               onClick={() => onChangeClicks(Math.max(0, config.grinderClicks - 1))}
+              disabled={config.grinderClicks <= 0}
               aria-label={t.aria.decreaseClicks}
-              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
+              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -577,9 +677,10 @@ export function BrewConfigurator({
             </div>
             <button
               type="button"
-              onClick={() => onChangeClicks(Math.min(120, config.grinderClicks + 1))}
+              onClick={() => onChangeClicks(Math.min(grinderSpec.maxClicks, config.grinderClicks + 1))}
+              disabled={config.grinderClicks >= grinderSpec.maxClicks}
               aria-label={t.aria.increaseClicks}
-              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
+              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -596,21 +697,14 @@ export function BrewConfigurator({
           <span className="text-xs text-ink-muted">{t.autoScalesNote}</span>
         </div>
 
-        {/* Main Dose Control (Decimal-Friendly Input + Recipe-Appropriate Stepper) */}
+        {/* Main Dose Control (Decimal-Friendly Keyboard Input + ±0.5g Stepper) */}
         <div
           dir="ltr"
           className="flex items-center justify-between gap-3 p-3 rounded-xl border border-line bg-surface"
         >
           <button
             type="button"
-            onClick={() =>
-              onChangeDose(
-                Math.max(
-                  1,
-                  Number((config.doseGrams - doseButtonStepGrams).toFixed(2))
-                )
-              )
-            }
+            onClick={() => stepDoseGrams(-1)}
             disabled={config.doseGrams <= 1}
             aria-label={t.aria.decreaseDose}
             className="w-12 h-12 rounded-lg flex items-center justify-center border border-line text-ink hover:bg-accent-soft hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
@@ -633,6 +727,14 @@ export function BrewConfigurator({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.currentTarget.blur();
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    stepDoseGrams(1);
+                    setIsDoseFocused(false);
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    stepDoseGrams(-1);
+                    setIsDoseFocused(false);
                   }
                 }}
                 onChange={(e) => {
@@ -658,14 +760,7 @@ export function BrewConfigurator({
 
           <button
             type="button"
-            onClick={() =>
-              onChangeDose(
-                Math.min(
-                  250,
-                  Number((config.doseGrams + doseButtonStepGrams).toFixed(2))
-                )
-              )
-            }
+            onClick={() => stepDoseGrams(1)}
             disabled={config.doseGrams >= 250}
             aria-label={t.aria.increaseDose}
             className="w-12 h-12 rounded-lg flex items-center justify-center border border-line text-ink hover:bg-accent-soft hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
@@ -694,31 +789,64 @@ export function BrewConfigurator({
           })}
         </div>
 
-        {/* Touch-Friendly Ratio Stepper */}
+        {/* Editable Touch-Friendly Ratio Stepper (±0.5 Filter/Immersion, ±0.1 Espresso) */}
         <div className="mt-3 flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line">
           <div className="text-xs font-medium text-ink min-w-0 truncate">{t.ratioLabel}</div>
 
           <div className="flex items-center gap-1 shrink-0" dir="ltr">
             <button
               type="button"
-              onClick={() =>
-                onChangeRatio(Math.max(minRatio, Number((config.ratio - ratioStep).toFixed(2))))
-              }
+              onClick={() => stepRatio(-1)}
+              disabled={config.ratio <= minRatio}
               aria-label={t.aria.decreaseRatio}
-              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
+              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
             >
               <Minus className="w-4 h-4" />
             </button>
-            <div className="min-w-[82px] px-1 text-center font-mono text-sm font-semibold tabular-nums text-ink whitespace-nowrap">
-              {formatRatio(config.ratio)}
+            <div className="min-w-[82px] px-1 flex items-baseline justify-center gap-0.5">
+              <span className="font-mono text-sm font-semibold text-ink-muted">1:</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label={t.aria.ratioInput}
+                value={ratioText}
+                onFocus={() => setIsRatioFocused(true)}
+                onBlur={() => {
+                  setIsRatioFocused(false);
+                  commitRatioDraft(ratioText);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    stepRatio(1);
+                    setIsRatioFocused(false);
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    stepRatio(-1);
+                    setIsRatioFocused(false);
+                  }
+                }}
+                onChange={(e) => {
+                  const normalized = normalizeNumericText(e.target.value);
+                  if (!/^\d*\.?\d*$/.test(normalized)) return;
+                  setRatioText(normalized);
+                  if (normalized === '' || normalized === '.' || normalized.endsWith('.')) return;
+                  const parsed = parseFloat(normalized);
+                  if (!Number.isNaN(parsed) && parsed >= minRatio && parsed <= maxRatio) {
+                    onChangeRatio(Number(parsed.toFixed(2)));
+                  }
+                }}
+                className="w-12 text-center font-mono text-sm font-semibold tabular-nums bg-transparent text-ink focus:outline-none"
+              />
             </div>
             <button
               type="button"
-              onClick={() =>
-                onChangeRatio(Math.min(maxRatio, Number((config.ratio + ratioStep).toFixed(2))))
-              }
+              onClick={() => stepRatio(1)}
+              disabled={config.ratio >= maxRatio}
               aria-label={t.aria.increaseRatio}
-              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
+              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>

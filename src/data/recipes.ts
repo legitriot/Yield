@@ -7,6 +7,8 @@ import {
   CoffeeBean,
   GrindLevelId,
   GrindLevelSpec,
+  GrinderModel,
+  GrinderSpec,
 } from '../types/brew';
 
 export const BREW_METHODS: BrewMethod[] = [
@@ -33,44 +35,108 @@ export const INITIAL_COFFEE_BEANS: CoffeeBean[] = [
   },
 ];
 
+export const GRINDER_SPECS: Record<GrinderModel, GrinderSpec> = {
+  c40: {
+    id: 'c40',
+    name: 'Comandante C40',
+    shortName: 'C40',
+    micronsPerClick: 30,
+    clickMultiplier: 1,
+    maxClicks: 60,
+  },
+  'c40-redclix': {
+    id: 'c40-redclix',
+    name: 'Comandante C40 Red Clix',
+    shortName: 'Red Clix',
+    micronsPerClick: 15,
+    clickMultiplier: 2,
+    maxClicks: 120,
+  },
+};
+
+export function getGrinderSpec(model: GrinderModel = 'c40'): GrinderSpec {
+  return GRINDER_SPECS[model] ?? GRINDER_SPECS.c40;
+}
+
+export function clicksToMicrons(clicks: number, model: GrinderModel = 'c40'): number {
+  const spec = getGrinderSpec(model);
+  return Math.max(0, Math.round(clicks * spec.micronsPerClick));
+}
+
+export function convertGrinderClicks(
+  clicks: number,
+  from: GrinderModel = 'c40',
+  to: GrinderModel = 'c40'
+): number {
+  const targetSpec = getGrinderSpec(to);
+  if (from === to) {
+    return Math.min(targetSpec.maxClicks, Math.max(0, Math.round(clicks)));
+  }
+  const fromSpec = getGrinderSpec(from);
+  const converted = Math.round((clicks * fromSpec.micronsPerClick) / targetSpec.micronsPerClick);
+  return Math.min(targetSpec.maxClicks, Math.max(0, converted));
+}
+
+export function getGrindClickRangeForGrinder(
+  grind: GrindLevelSpec | GrindLevelId,
+  model: GrinderModel = 'c40'
+): [number, number] {
+  const spec = typeof grind === 'string' ? getGrindById(grind) : grind;
+  const mult = getGrinderSpec(model).clickMultiplier;
+  return [spec.clickRange[0] * mult, spec.clickRange[1] * mult];
+}
+
+export function getGrindDefaultClicksForGrinder(
+  grind: GrindLevelSpec | GrindLevelId,
+  model: GrinderModel = 'c40'
+): number {
+  const spec = typeof grind === 'string' ? getGrindById(grind) : grind;
+  const mult = getGrinderSpec(model).clickMultiplier;
+  return spec.defaultClicks * mult;
+}
+
+/**
+ * Calibrated directly to Comandante C40 standard axle (30 μm/click).
+ * Red Clix RX35 doubles click counts (15 μm/click) while covering identical micron bands.
+ */
 export const GRIND_LEVELS: GrindLevelSpec[] = [
   {
     id: 'extra-fine',
     label: 'Extra Fine',
     shortLabel: 'Ex-Fine',
-    microns: '200–300 μm',
+    microns: '150–300 μm',
     defaultClicks: 8,
-    clickRange: [4, 11],
+    clickRange: [5, 10],
   },
   {
     id: 'fine',
     label: 'Fine',
     shortLabel: 'Fine',
     microns: '300–450 μm',
-    defaultClicks: 14,
-    clickRange: [10, 17],
+    defaultClicks: 13,
+    clickRange: [10, 15],
   },
   {
     id: 'medium-fine',
     label: 'Medium-Fine',
     shortLabel: 'Med-Fine',
-    microns: '450–650 μm',
-    defaultClicks: 21,
-    clickRange: [18, 24],
+    microns: '480–660 μm',
+    defaultClicks: 20,
+    clickRange: [16, 22],
   },
   {
     id: 'medium',
     label: 'Medium',
     shortLabel: 'Medium',
-    microns: '650–850 μm',
-    defaultClicks: 26,
-    clickRange: [24, 29],
+    microns: '690–840 μm',
+    defaultClicks: 25,
+    clickRange: [23, 28],
   },
   {
     id: 'medium-coarse',
     label: 'Medium-Coarse',
     shortLabel: 'Med-Coarse',
-    microns: '850–1050 μm',
+    microns: '870–1020 μm',
     defaultClicks: 31,
     clickRange: [29, 34],
   },
@@ -78,9 +144,9 @@ export const GRIND_LEVELS: GrindLevelSpec[] = [
     id: 'coarse',
     label: 'Coarse',
     shortLabel: 'Coarse',
-    microns: '1050–1300 μm',
-    defaultClicks: 36,
-    clickRange: [34, 42],
+    microns: '1050–1260 μm',
+    defaultClicks: 38,
+    clickRange: [35, 42],
   },
 ];
 
