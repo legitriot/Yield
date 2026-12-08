@@ -17,7 +17,8 @@ import { BrewJournal } from './components/BrewJournal';
 import { LogBrewModal } from './components/LogBrewModal';
 import { OfflineNotice } from './components/PWAInstallControls';
 import { SettingsPage } from './components/SettingsPage';
-import { ActiveTimerBannerState, StepTimerList } from './components/StepTimerList';
+import { StepTimerList, ActiveTimerBannerState } from './components/StepTimerList';
+import { SupportModal } from './components/SupportModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
@@ -198,6 +199,7 @@ export default function App() {
 
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [isAddBeanModalOpen, setIsAddBeanModalOpen] = useState(false);
+  const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [editingBean, setEditingBean] = useState<CoffeeBean | null>(null);
   const [beanModalSource, setBeanModalSource] = useState<'brew' | 'journal' | 'log'>('brew');
   const [isFocusMode, setIsFocusMode] = useState(false);
@@ -1379,6 +1381,7 @@ export default function App() {
             onChangeGrinderModel={handleChangeGrinderModel}
             onChangeLang={handleChangeLang}
             onTogglePinMethod={handleTogglePinMethod}
+            onOpenSupport={() => setIsSupportModalOpen(true)}
           />
         )}
 
@@ -1550,7 +1553,11 @@ export default function App() {
       </main>
 
       {!(activeTab === 'brew' && isFocusMode) && (
-        <AppFooter lang={lang} isSignedIn={Boolean(user)} />
+        <AppFooter
+          lang={lang}
+          isSignedIn={Boolean(user)}
+          onOpenSupport={() => setIsSupportModalOpen(true)}
+        />
       )}
 
       {/* Floating Active Brew Bar When Viewing Journal or Settings Mid-Brew */}
@@ -1645,6 +1652,13 @@ export default function App() {
           setEditingBean(null);
         }}
         onSave={handleSaveBean}
+      />
+
+      {/* Support Yield Modal */}
+      <SupportModal
+        isOpen={isSupportModalOpen}
+        lang={lang}
+        onClose={() => setIsSupportModalOpen(false)}
       />
 
       {/* Subtle Floating Notice Only When Offline */}

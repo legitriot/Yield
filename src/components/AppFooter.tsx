@@ -1,9 +1,11 @@
+import { Coffee } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
 import { Language } from '../types/brew';
 
 interface AppFooterProps {
   lang: Language;
   isSignedIn: boolean;
+  onOpenSupport: () => void;
 }
 
 const FOOTER_LINKS = [
@@ -21,7 +23,7 @@ const FOOTER_LINKS = [
   },
 ] as const;
 
-export function AppFooter({ lang, isSignedIn }: AppFooterProps) {
+export function AppFooter({ lang, isSignedIn, onOpenSupport }: AppFooterProps) {
   const t = TRANSLATIONS[lang];
 
   const linkLabels: Record<(typeof FOOTER_LINKS)[number]['key'], string> = {
@@ -55,6 +57,15 @@ export function AppFooter({ lang, isSignedIn }: AppFooterProps) {
           aria-label={t.aria.footerLinks}
           className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-muted"
         >
+          <button
+            type="button"
+            onClick={onOpenSupport}
+            className="h-8 px-3 rounded-full border border-line bg-surface text-xs font-medium text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <Coffee className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+            <span>{t.supportYield}</span>
+          </button>
+
           {FOOTER_LINKS.map((item) => (
             <a
               key={item.key}

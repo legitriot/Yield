@@ -295,6 +295,20 @@ export interface Translations {
   grinderRedClixName: string;
   grinderRedClixShort: string;
   grinderRedClixDesc: string;
+  supportYield: string;
+  supportSubtitle: string;
+  supportSettingsDesc: string;
+  supportTabIran: string;
+  supportTabCrypto: string;
+  supportReymitBtn: string;
+  supportReymitHelper: string;
+  supportLowestFee: string;
+  supportCopyAddress: string;
+  supportCopied: string;
+  supportWalletLabel: string;
+  supportWarnBep20: string;
+  supportWarnTrc20: string;
+  supportWarnDoge: string;
   aria: {
     primaryNav: string;
     mobileNav: string;
@@ -323,6 +337,8 @@ export interface Translations {
     footerLinks: string;
     selectGrinder: string;
     ratioInput: string;
+    supportTabs: string;
+    selectCryptoNetwork: string;
   };
 }
 
@@ -662,6 +678,22 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     grinderRedClixName: 'Comandante C40 Red Clix',
     grinderRedClixShort: 'Red Clix',
     grinderRedClixDesc: 'RX35 axle · 15 μm per click (2× precision)',
+    supportYield: 'Support Yield',
+    supportSubtitle:
+      'Yield is free for baristas. If it helps your dial-ins, consider buying the developer an espresso.',
+    supportSettingsDesc:
+      'Yield is free for baristas. If it helps your dial-ins, consider buying the developer an espresso.',
+    supportTabIran: 'Inside Iran (IRT)',
+    supportTabCrypto: 'International (Crypto)',
+    supportReymitBtn: 'Donate via Reymit (ریمیـت)',
+    supportReymitHelper: 'Supports all Iranian bank cards (Shaparak).',
+    supportLowestFee: 'Lowest fee',
+    supportCopyAddress: 'Copy Address',
+    supportCopied: 'Copied!',
+    supportWalletLabel: 'Wallet Address',
+    supportWarnBep20: 'Send only USDT on BNB Smart Chain (BEP-20).',
+    supportWarnTrc20: 'Send only USDT on the TRON (TRC-20) network.',
+    supportWarnDoge: 'Send only native DOGE on the Dogecoin network.',
     aria: {
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
@@ -690,6 +722,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       footerLinks: 'Project links',
       selectGrinder: 'Select Comandante grinder axle',
       ratioInput: 'Brew ratio value',
+      supportTabs: 'Donation payment region',
+      selectCryptoNetwork: 'Select cryptocurrency network',
     },
   },
   fa: {
@@ -1017,6 +1051,22 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     grinderRedClixName: 'Comandante C40 Red Clix',
     grinderRedClixShort: 'Red Clix',
     grinderRedClixDesc: 'شفت RX35 · ۱۵ میکرومتر به ازای هر کلیک (دقت ۲ برابر)',
+    supportYield: 'حمایت از Yield',
+    supportSubtitle:
+      'Yield برای باریستاها رایگان است. اگر در دیال‌این به شما کمک می‌کند، می‌توانید توسعه‌دهنده را مهمان یک اسپرسو کنید.',
+    supportSettingsDesc:
+      'Yield برای باریستاها رایگان است. اگر در دیال‌این به شما کمک می‌کند، می‌توانید توسعه‌دهنده را مهمان یک اسپرسو کنید.',
+    supportTabIran: 'داخل ایران (تومان)',
+    supportTabCrypto: 'بین‌المللی (رمزارز)',
+    supportReymitBtn: 'حمایت از طریق ریمیـت (Reymit)',
+    supportReymitHelper: 'پشتیبانی از تمام کارت‌های بانکی عضو شتاب (شاپرک).',
+    supportLowestFee: 'کمترین کارمزد',
+    supportCopyAddress: 'کپی آدرس',
+    supportCopied: 'کپی شد!',
+    supportWalletLabel: 'آدرس کیف پول',
+    supportWarnBep20: 'فقط تتر (USDT) روی شبکه BNB Smart Chain (BEP-20) ارسال کنید.',
+    supportWarnTrc20: 'فقط تتر (USDT) روی شبکه ترون (TRC-20) ارسال کنید.',
+    supportWarnDoge: 'فقط دوج‌کوین (DOGE) روی شبکه اصلی Dogecoin ارسال کنید.',
     aria: {
       primaryNav: 'ناوبری اصلی',
       mobileNav: 'ناوبری موبایل',
@@ -1045,6 +1095,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       footerLinks: 'لینک‌های پروژه',
       selectGrinder: 'انتخاب مدل آسیاب کوماندانته',
       ratioInput: 'مقدار نسبت دم‌آوری',
+      supportTabs: 'انتخاب روش پرداخت حمایتی',
+      selectCryptoNetwork: 'انتخاب شبکه رمزارز',
     },
   },
 };

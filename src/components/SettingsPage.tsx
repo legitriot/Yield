@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Coffee,
   DatabaseBackup,
   Download,
   Languages,
@@ -54,6 +55,7 @@ interface SettingsPageProps {
   onChangeGrinderModel: (grinderModel: GrinderModel) => void;
   onChangeLang: (lang: Language) => void;
   onTogglePinMethod: (methodId: BrewMethodId) => void;
+  onOpenSupport: () => void;
 }
 
 const THEME_OPTIONS: Array<{
@@ -92,6 +94,7 @@ export function SettingsPage({
   onChangeGrinderModel,
   onChangeLang,
   onTogglePinMethod,
+  onOpenSupport,
 }: SettingsPageProps) {
   const t = TRANSLATIONS[lang];
   const BackArrow = lang === 'fa' ? ArrowRight : ArrowLeft;
@@ -680,6 +683,28 @@ export function SettingsPage({
         {isAtPinLimit && (
           <p className="text-xs text-ink-muted">{t.pinLimitHint}</p>
         )}
+      </section>
+
+      {/* Support Yield */}
+      <section aria-labelledby="settings-support" className="pt-6 border-t border-line space-y-3">
+        <div className="flex items-center gap-2">
+          <Coffee className="w-4 h-4 text-accent" />
+          <h2 id="settings-support" className="text-sm font-semibold tracking-tight text-ink">
+            {t.supportYield}
+          </h2>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs text-ink-muted leading-relaxed">{t.supportSettingsDesc}</p>
+          <button
+            type="button"
+            onClick={onOpenSupport}
+            className="h-9 px-3.5 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Coffee className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+            <span>{t.supportYield}</span>
+          </button>
+        </div>
       </section>
     </div>
   );
