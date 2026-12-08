@@ -50,11 +50,8 @@ function isEmbeddedInIframe(): boolean {
 }
 
 function createFirestoreDb(): Firestore {
-  const longPollingSettings = {
-    experimentalForceLongPolling: true,
-    experimentalLongPollingOptions: {
-      timeoutSeconds: 15,
-    },
+  const firestoreSettings = {
+    experimentalAutoDetectLongPolling: true,
     ignoreUndefinedProperties: true,
   };
 
@@ -67,13 +64,13 @@ function createFirestoreDb(): Firestore {
       app,
       {
         localCache: persistentLocalCache({ tabManager }),
-        ...longPollingSettings,
+        ...firestoreSettings,
       },
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
     try {
-      return initializeFirestore(app, longPollingSettings, firebaseConfig.firestoreDatabaseId);
+      return initializeFirestore(app, firestoreSettings, firebaseConfig.firestoreDatabaseId);
     } catch {
       return getFirestore(app, firebaseConfig.firestoreDatabaseId);
     }
@@ -116,6 +113,7 @@ export function isTransientNetworkError(error: unknown): boolean {
     msg.includes('unavailable') ||
     msg.includes('client is offline') ||
     msg.includes('could not reach cloud firestore') ||
+    msg.includes('the operation could not be completed') ||
     msg.includes('deadline-exceeded') ||
     msg.includes('network-request-failed')
   );

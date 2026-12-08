@@ -736,8 +736,9 @@ export default function App() {
     if (isPinned) {
       if (pinnedMethods.length <= 1) return;
       nextPinned = pinnedMethods.filter((id) => id !== methodId);
+    } else if (pinnedMethods.length >= 3) {
+      nextPinned = [...pinnedMethods.slice(1), methodId];
     } else {
-      if (pinnedMethods.length >= 3) return;
       nextPinned = [...pinnedMethods, methodId];
     }
 
@@ -1242,19 +1243,18 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Zone 3: Raised Accent Log CTA + Settings Gear */}
+          {/* Zone 3: Compact Pill Log CTA + Circular Settings Trigger */}
           <div className="flex items-center gap-2 shrink-0">
-
             <button
               type="button"
               onClick={() => handleOpenLogModal()}
               aria-haspopup="dialog"
               aria-expanded={isLogModalOpen}
-              className={`min-h-[44px] px-4 rounded-xl bg-accent text-accent-ink text-xs font-semibold shadow-sm hover:shadow-md hover:opacity-95 active:scale-[0.98] transition-all duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-9 px-3.5 rounded-full bg-accent text-accent-ink text-xs font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 isLogModalOpen ? 'ring-2 ring-accent/40 ring-offset-2 ring-offset-surface' : ''
               }`}
             >
-              <Plus className="w-4 h-4" strokeWidth={2.4} />
+              <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
               <span>{t.logBrew}</span>
             </button>
 
@@ -1268,13 +1268,13 @@ export default function App() {
               aria-label={t.settingsTitle}
               aria-current={activeTab === 'settings' ? 'page' : undefined}
               title={t.settingsTitle}
-              className={`min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+              className={`h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                 activeTab === 'settings'
-                  ? 'bg-accent-soft text-accent border border-accent/40'
-                  : 'text-ink-muted hover:text-ink hover:bg-surface-muted'
+                  ? 'bg-accent-soft text-accent border-accent/40'
+                  : 'border-line bg-surface text-ink-muted hover:text-ink hover:border-line-strong hover:bg-surface-muted'
               }`}
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -1312,7 +1312,7 @@ export default function App() {
               type="button"
               onClick={handleToggleSetupFromSticky}
               tabIndex={showStickySummary ? 0 : -1}
-              className="min-h-[44px] px-3.5 rounded-xl border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all duration-200 ease-out inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 px-3.5 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all duration-200 ease-out inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>{t.editSetup}</span>
               {isFocusMode ? (

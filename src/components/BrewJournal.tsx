@@ -310,7 +310,7 @@ export function BrewJournal({
               <button
                 type="button"
                 onClick={onOpenAddBean}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-accent text-accent-ink text-xs font-semibold hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-9 px-3.5 rounded-full bg-accent text-accent-ink text-xs font-semibold hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t.addBean}</span>
@@ -386,7 +386,7 @@ export function BrewJournal({
                             onRestoreBean(bean.id);
                           }}
                           aria-label={t.aria.restoreBeanFor(bean.name)}
-                          className="min-h-[44px] px-3.5 rounded-xl border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="h-9 px-3.5 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           <ArchiveRestore className="w-3.5 h-3.5" />
                           <span>{t.restoreBean}</span>
@@ -395,7 +395,7 @@ export function BrewJournal({
                         <button
                           type="button"
                           onClick={() => onSelectBeanForBrew(bean.id)}
-                          className="min-h-[44px] px-3.5 rounded-xl border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                          className="h-9 px-3.5 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                         >
                           <span>{t.useForBrew}</span>
                           <ArrowUpRight className="w-3.5 h-3.5 rtl:-scale-x-100" />
@@ -412,7 +412,7 @@ export function BrewJournal({
                                   onDeleteBean(bean.id);
                                   setConfirmDeleteBeanId(null);
                                 }}
-                                className="min-h-[44px] px-3 rounded-xl bg-accent text-accent-ink text-xs font-semibold whitespace-nowrap cursor-pointer"
+                                className="h-9 px-3 rounded-full bg-accent text-accent-ink text-xs font-semibold whitespace-nowrap cursor-pointer"
                               >
                                 {t.deleteBean}
                               </button>
@@ -420,9 +420,9 @@ export function BrewJournal({
                                 type="button"
                                 onClick={() => setConfirmDeleteBeanId(null)}
                                 aria-label={t.cancel}
-                                className="min-h-[44px] min-w-[44px] rounded-xl border border-line bg-surface flex items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
+                                className="h-9 w-9 rounded-full border border-line bg-surface flex items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
                               >
-                                <X className="w-4 h-4" />
+                                <X className="w-3.5 h-3.5" />
                               </button>
                             </>
                           ) : (
@@ -431,7 +431,7 @@ export function BrewJournal({
                               onClick={() => setConfirmDeleteBeanId(bean.id)}
                               aria-label={`${t.deleteBean} ${bean.name}`}
                               title={t.deleteBean}
-                              className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer"
+                              className="h-9 w-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -443,7 +443,7 @@ export function BrewJournal({
                               onClick={() => onEditBean(bean)}
                               aria-label={t.aria.editBeanFor(bean.name)}
                               title={t.editBean}
-                              className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer"
+                              className="h-9 w-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -452,7 +452,7 @@ export function BrewJournal({
                               onClick={() => onArchiveBean(bean.id)}
                               aria-label={t.aria.archiveBeanFor(bean.name)}
                               title={t.archiveBean}
-                              className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer"
+                              className="h-9 w-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer"
                             >
                               <Archive className="w-3.5 h-3.5" />
                             </button>
@@ -515,7 +515,7 @@ export function BrewJournal({
                 type="button"
                 onClick={() => setMethodFilter('all')}
                 aria-pressed={methodFilter === 'all'}
-                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`h-9 px-3.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   methodFilter === 'all'
                     ? 'bg-accent text-accent-ink border-accent'
                     : 'bg-surface text-ink-muted border-line hover:border-line-strong hover:text-ink'
@@ -532,7 +532,7 @@ export function BrewJournal({
                     type="button"
                     onClick={() => setMethodFilter(method.id)}
                     aria-pressed={active}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`h-9 px-3.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       active
                         ? 'bg-accent text-accent-ink border-accent'
                         : 'bg-surface text-ink-muted border-line hover:border-line-strong hover:text-ink'
@@ -559,7 +559,7 @@ export function BrewJournal({
                   <button
                     type="button"
                     onClick={onStartBrewing}
-                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-accent-ink text-sm font-semibold cursor-pointer"
+                    className="h-9 px-4 rounded-full bg-accent text-accent-ink text-xs font-semibold cursor-pointer"
                   >
                     {t.goToBrewer}
                   </button>
@@ -571,7 +571,7 @@ export function BrewJournal({
                       setBeanFilter('all');
                       setSearchQuery('');
                     }}
-                    className="min-h-[44px] px-5 py-2.5 rounded-xl border border-line-strong text-sm font-medium text-ink cursor-pointer"
+                    className="h-9 px-4 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:border-line-strong cursor-pointer"
                   >
                     {t.resetFilters}
                   </button>
@@ -678,7 +678,7 @@ export function BrewJournal({
                               <button
                                 type="button"
                                 onClick={() => saveEdit(entry.id)}
-                                className="min-h-[40px] px-4 py-1.5 rounded-lg bg-accent text-accent-ink text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                                className="h-9 px-3.5 rounded-full bg-accent text-accent-ink text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 <span>{t.saveNotes}</span>
@@ -686,7 +686,7 @@ export function BrewJournal({
                               <button
                                 type="button"
                                 onClick={() => setEditingId(null)}
-                                className="min-h-[40px] px-3 py-1.5 rounded-lg border border-line text-xs font-medium text-ink-muted hover:text-ink flex items-center gap-1 cursor-pointer"
+                                className="h-9 px-3 rounded-full border border-line text-xs font-medium text-ink-muted hover:text-ink flex items-center gap-1 cursor-pointer"
                               >
                                 <X className="w-3.5 h-3.5" />
                                 <span>{t.cancel}</span>
@@ -705,11 +705,11 @@ export function BrewJournal({
                       </div>
 
                       {/* Entry Actions */}
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => onLoadSetup(entry)}
-                          className="min-h-[44px] px-3.5 py-2 rounded-xl border border-line-strong text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="h-9 px-3.5 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           <span>{t.loadSetup}</span>
                           <ArrowUpRight className="w-3.5 h-3.5 rtl:-scale-x-100" />
@@ -719,9 +719,9 @@ export function BrewJournal({
                           type="button"
                           onClick={() => startEditing(entry)}
                           aria-label={t.aria.editNotesFor(coffeeName)}
-                          className="min-h-[44px] min-w-[44px] rounded-xl border border-line flex items-center justify-center text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+                          className="h-9 w-9 rounded-full border border-line bg-surface flex items-center justify-center text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
                         >
-                          <Pencil className="w-4 h-4" />
+                          <Pencil className="w-3.5 h-3.5" />
                         </button>
 
                         {isConfirmingDelete ? (
@@ -732,7 +732,7 @@ export function BrewJournal({
                                 onDeleteLog(entry.id);
                                 setConfirmDeleteId(null);
                               }}
-                              className="min-h-[44px] px-3 rounded-xl bg-accent text-accent-ink text-xs font-semibold whitespace-nowrap cursor-pointer"
+                              className="h-9 px-3 rounded-full bg-accent text-accent-ink text-xs font-semibold whitespace-nowrap cursor-pointer"
                             >
                               {t.deleteWord}
                             </button>
@@ -740,9 +740,9 @@ export function BrewJournal({
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
                               aria-label={t.cancel}
-                              className="min-h-[44px] min-w-[44px] rounded-xl border border-line flex items-center justify-center text-ink-muted cursor-pointer"
+                              className="h-9 w-9 rounded-full border border-line bg-surface flex items-center justify-center text-ink-muted cursor-pointer"
                             >
-                              <X className="w-4 h-4" />
+                              <X className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
@@ -750,9 +750,9 @@ export function BrewJournal({
                             type="button"
                             onClick={() => setConfirmDeleteId(entry.id)}
                             aria-label={t.aria.deleteLogFor(coffeeName)}
-                            className="min-h-[44px] min-w-[44px] rounded-xl border border-line flex items-center justify-center text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+                            className="h-9 w-9 rounded-full border border-line bg-surface flex items-center justify-center text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>

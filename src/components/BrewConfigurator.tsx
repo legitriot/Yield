@@ -268,7 +268,7 @@ export function BrewConfigurator({
           <button
             type="button"
             onClick={onOpenAddBean}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all duration-200 ease-out inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-9 px-3.5 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:bg-accent-soft hover:border-accent hover:text-accent active:scale-[0.98] transition-all duration-200 ease-out inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{t.addBean}</span>
@@ -352,7 +352,7 @@ export function BrewConfigurator({
             <button
               type="button"
               onClick={() => onLoadLastBeanLog(lastBeanLog)}
-              className="min-h-[36px] px-3 rounded-lg border border-line-strong bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:bg-accent hover:text-accent-ink hover:border-accent transition-all inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>{t.repeatShort}</span>
               <ArrowUpRight className="w-3 h-3 rtl:-scale-x-100" />
@@ -376,7 +376,7 @@ export function BrewConfigurator({
           <button
             type="button"
             onClick={() => setIsShowingAllMethods((prev) => !prev)}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+            className={`h-9 px-3.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               isShowingAllMethods
                 ? 'bg-accent text-accent-ink border-accent hover:opacity-90'
                 : 'bg-surface text-ink-muted border-line hover:border-line-strong hover:text-ink'
@@ -411,8 +411,7 @@ export function BrewConfigurator({
               {BREW_METHODS.map((method) => {
                 const isSelected = method.id === config.methodId;
                 const isPinned = pinnedMethods.includes(method.id);
-                const isPinDisabled =
-                  (!isPinned && isAtPinLimit) || (isPinned && pinnedMethods.length <= 1);
+                const isPinDisabled = isPinned && pinnedMethods.length <= 1;
                 return (
                   <div
                     key={method.id}
@@ -448,7 +447,7 @@ export function BrewConfigurator({
                       aria-pressed={isPinned}
                       aria-label={`${isPinned ? 'Unpin' : 'Pin'} ${t.methodNames[method.id].name}`}
                       title={isPinned ? t.pinnedCount(pinnedMethods.length) : t.pinMethods}
-                      className={`absolute top-1 end-1 w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                      className={`absolute top-1 end-1 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                         isPinned
                           ? 'text-accent'
                           : 'text-ink-muted hover:text-ink hover:bg-surface-muted'
@@ -576,7 +575,7 @@ export function BrewConfigurator({
           <div
             role="radiogroup"
             aria-label={t.aria.selectGrinder}
-            className="inline-flex items-center p-0.5 rounded-lg border border-line bg-surface-muted shrink-0"
+            className="inline-flex items-center p-0.5 rounded-full border border-line bg-surface-muted shrink-0"
           >
             {(
               [
@@ -592,7 +591,7 @@ export function BrewConfigurator({
                   role="radio"
                   aria-checked={active}
                   onClick={() => onChangeGrinderModel(option.id)}
-                  className={`min-h-[36px] px-2.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  className={`h-7 px-2.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-surface text-ink shadow-sm border border-line'
                       : 'text-ink-muted hover:text-ink border border-transparent'
@@ -644,45 +643,43 @@ export function BrewConfigurator({
           </span>
         </div>
 
-        {/* Fine Grinder Setting Stepper */}
+        {/* Fine Grinder Setting Stepper — Unified Sleek Inline Pill */}
         <div className="mt-2.5 flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-xl bg-surface-muted border border-line">
           <div className="min-w-0">
             <div className="flex items-baseline gap-1.5 min-w-0">
               <span className="text-xs font-medium text-ink truncate">{t.grinderSetting}</span>
+              <span className="text-ink-muted/60" aria-hidden="true">·</span>
               <span dir="ltr" className="font-mono text-xs text-ink-muted tabular-nums shrink-0">
                 ~{liveMicrons} μm
               </span>
             </div>
-            <div className="text-xs text-ink-muted truncate">{grindNote}</div>
+            <div className="text-xs text-ink-muted truncate mt-0.5">{grindNote}</div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0" dir="ltr">
+          <div
+            dir="ltr"
+            className="inline-flex items-center rounded-full border border-line bg-surface p-0.5 shrink-0"
+          >
             <button
               type="button"
               onClick={() => onChangeClicks(Math.max(0, config.grinderClicks - 1))}
               disabled={config.grinderClicks <= 0}
               aria-label={t.aria.decreaseClicks}
-              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-ink hover:bg-accent-soft hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
             >
-              <Minus className="w-4 h-4" />
+              <Minus className="w-3.5 h-3.5" />
             </button>
-            <div
-              dir={lang === 'fa' ? 'rtl' : 'ltr'}
-              className="min-w-[86px] px-1 text-center font-mono text-sm font-semibold tabular-nums text-ink whitespace-nowrap"
-            >
-              {config.grinderClicks}{' '}
-              <span className="text-xs font-normal text-ink-muted font-sans">
-                {t.clicksShort}
-              </span>
-            </div>
+            <span className="min-w-[40px] px-1 text-center font-mono text-sm font-semibold tabular-nums text-ink select-none">
+              {config.grinderClicks}
+            </span>
             <button
               type="button"
               onClick={() => onChangeClicks(Math.min(grinderSpec.maxClicks, config.grinderClicks + 1))}
               disabled={config.grinderClicks >= grinderSpec.maxClicks}
               aria-label={t.aria.increaseClicks}
-              className="w-11 h-11 rounded-lg flex items-center justify-center border border-line bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-ink hover:bg-accent-soft hover:text-accent disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
