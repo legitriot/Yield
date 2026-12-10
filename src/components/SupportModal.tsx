@@ -200,7 +200,7 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
               onClick={() => setActiveTab('iran')}
               className={`h-9 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'iran'
-                  ? 'bg-surface text-ink shadow-sm border border-line'
+                  ? 'bg-tab-active text-ink shadow-sm border border-line'
                   : 'text-ink-muted hover:text-ink border border-transparent'
               }`}
             >
@@ -213,7 +213,7 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
               onClick={() => setActiveTab('crypto')}
               className={`h-9 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'crypto'
-                  ? 'bg-surface text-ink shadow-sm border border-line'
+                  ? 'bg-tab-active text-ink shadow-sm border border-line'
                   : 'text-ink-muted hover:text-ink border border-transparent'
               }`}
             >
@@ -286,7 +286,7 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
                     size={160}
                     level="M"
                     bgColor="#ffffff"
-                    fgColor="#111111"
+                    fgColor="#18181b"
                     title={selectedCrypto.fullLabel}
                   />
                 </div>
@@ -294,7 +294,7 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
 
               {/* Wallet Address Monospace Box + One-Tap Copy Button */}
               <div className="space-y-2.5">
-                <div className="rounded-xl border border-line bg-surface-muted px-3.5 py-2.5">
+                <div className="rounded-xl border border-line bg-bg px-3.5 py-2.5">
                   <div className="text-[11px] text-ink-muted mb-1">{t.supportWalletLabel}</div>
                   <div
                     dir="ltr"

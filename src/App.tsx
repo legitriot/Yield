@@ -85,9 +85,9 @@ type ActiveTab = 'journal' | 'brew' | 'settings';
 type MobileBrewPane = 'setup' | 'timer';
 
 const THEME_META_COLORS: Record<Exclude<ThemeMode, 'system'>, string> = {
-  light: '#ffffff',
-  dark: '#000000',
-  pastel: '#fff5f5',
+  light: '#f4f4f5',
+  dark: '#111113',
+  pastel: '#f5ecea',
 };
 
 function makeDialInKey(beanId: string, methodId: BrewMethodId): string {
@@ -1432,7 +1432,7 @@ export default function App() {
                 }}
                 className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   mobileBrewPane === 'setup'
-                    ? 'bg-surface text-ink shadow-sm border border-line'
+                    ? 'bg-tab-active text-ink shadow-sm border border-line'
                     : 'text-ink-muted hover:text-ink border border-transparent'
                 }`}
               >
@@ -1445,7 +1445,7 @@ export default function App() {
                 onClick={() => setMobileBrewPane('timer')}
                 className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap inline-flex items-center justify-center gap-2 cursor-pointer ${
                   mobileBrewPane === 'timer'
-                    ? 'bg-surface text-ink shadow-sm border border-line'
+                    ? 'bg-tab-active text-ink shadow-sm border border-line'
                     : 'text-ink-muted hover:text-ink border border-transparent'
                 }`}
               >

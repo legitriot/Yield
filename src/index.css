@@ -10,6 +10,7 @@
   --color-bg: var(--yield-bg);
   --color-surface: var(--yield-surface);
   --color-surface-muted: var(--yield-surface-muted);
+  --color-tab-active: var(--yield-tab-active);
   --color-line: var(--yield-line);
   --color-line-strong: var(--yield-line-strong);
   --color-ink: var(--yield-ink);
@@ -26,87 +27,90 @@
 }
 
 @layer base {
-  /* Light Theme — Crisp Monochrome with Clear Selected vs. Passive Surface Separation */
+  /* Light Theme — Softened Monochrome Zinc Palette for Low-Glare Clarity */
   :root {
-    --yield-bg: #ffffff;
+    --yield-bg: #f4f4f5;
     --yield-surface: #ffffff;
-    --yield-surface-muted: #f4f4f4;
-    --yield-line: #d6d6d6;
-    --yield-line-strong: #262626;
-    --yield-ink: #0a0a0a;
-    --yield-ink-muted: #4a4a4a;
-    --yield-accent: #0a0a0a;
+    --yield-surface-muted: #e4e4e7;
+    --yield-tab-active: #ffffff;
+    --yield-line: #e4e4e7;
+    --yield-line-strong: #d4d4d8;
+    --yield-ink: #18181b;
+    --yield-ink-muted: #71717a;
+    --yield-accent: #18181b;
     --yield-accent-ink: #ffffff;
-    --yield-accent-soft: #eaeaea;
-    --yield-deck: #0a0a0a;
+    --yield-accent-soft: #e4e4e7;
+    --yield-deck: #18181b;
     --yield-deck-ink: #ffffff;
-    --yield-deck-muted: #c8c8c8;
-    --yield-deck-line: #2a2a2a;
+    --yield-deck-muted: #a1a1aa;
+    --yield-deck-line: #27272a;
     --yield-deck-cta: #ffffff;
-    --yield-deck-cta-ink: #0a0a0a;
+    --yield-deck-cta-ink: #18181b;
 
-    --chart-line: #0a0a0a;
-    --chart-target: #4a4a4a;
-    --chart-grid: #d6d6d6;
-    --chart-axis: #4a4a4a;
+    --chart-line: #18181b;
+    --chart-target: #71717a;
+    --chart-grid: #e4e4e7;
+    --chart-axis: #71717a;
     --chart-dot-bg: #ffffff;
   }
 
-  /* Dark Theme — Pure OLED Black with Clear Elevated Surface & Crisp Contrast */
+  /* Dark Theme — Layered Charcoal Monochrome for Zero Halation & Reduced Eye Strain */
   .dark {
-    --yield-bg: #000000;
-    --yield-surface: #0a0a0a;
-    --yield-surface-muted: #1a1a1a;
-    --yield-line: #2c2c2c;
-    --yield-line-strong: #c8c8c8;
-    --yield-ink: #ffffff;
-    --yield-ink-muted: #b8b8b8;
-    --yield-accent: #ffffff;
-    --yield-accent-ink: #000000;
-    --yield-accent-soft: #242424;
-    --yield-deck: #181818;
-    --yield-deck-ink: #ffffff;
-    --yield-deck-muted: #c4c4c4;
-    --yield-deck-line: #2e2e2e;
-    --yield-deck-cta: #ffffff;
-    --yield-deck-cta-ink: #000000;
+    --yield-bg: #111113;
+    --yield-surface: #18181b;
+    --yield-surface-muted: #18181b;
+    --yield-tab-active: #242428;
+    --yield-line: #27272a;
+    --yield-line-strong: #3f3f46;
+    --yield-ink: #e4e4e7;
+    --yield-ink-muted: #a1a1aa;
+    --yield-accent: #d4d4d8;
+    --yield-accent-ink: #111113;
+    --yield-accent-soft: #242428;
+    --yield-deck: #18181b;
+    --yield-deck-ink: #e4e4e7;
+    --yield-deck-muted: #a1a1aa;
+    --yield-deck-line: #27272a;
+    --yield-deck-cta: #d4d4d8;
+    --yield-deck-cta-ink: #111113;
 
-    --chart-line: #ffffff;
-    --chart-target: #c8c8c8;
-    --chart-grid: #2c2c2c;
-    --chart-axis: #c8c8c8;
-    --chart-dot-bg: #000000;
+    --chart-line: #e4e4e7;
+    --chart-target: #a1a1aa;
+    --chart-grid: #27272a;
+    --chart-axis: #a1a1aa;
+    --chart-dot-bg: #111113;
   }
 
-  /* Pastel Theme — WCAG AA Verified Contrast (>= 5.5:1 on both #FFF5F5 and #F7D6D0) */
+  /* Pastel Theme — Muted Blush-Linen & Warm Espresso Monochrome */
   .pastel {
-    --yield-bg: #fff5f5;
-    --yield-surface: #fffafa;
-    --yield-surface-muted: #f9e2de;
-    --yield-line: #dfaeb8;
-    --yield-line-strong: #3b3134;
-    --yield-ink: #2b2326;
-    --yield-ink-muted: #524247;
-    --yield-accent: #3b3134;
-    --yield-accent-ink: #fff5f5;
-    --yield-accent-soft: #f5cec8;
-    --yield-deck: #362c2f;
-    --yield-deck-ink: #fff7f7;
-    --yield-deck-muted: #f2cfd5;
-    --yield-deck-line: #5a494e;
-    --yield-deck-cta: #f7d6d0;
-    --yield-deck-cta-ink: #2b2326;
+    --yield-bg: #f5ecea;
+    --yield-surface: #fcf9f8;
+    --yield-surface-muted: #eadbd8;
+    --yield-tab-active: #fcf9f8;
+    --yield-line: #e2d1ce;
+    --yield-line-strong: #cbb7b3;
+    --yield-ink: #2e2424;
+    --yield-ink-muted: #786867;
+    --yield-accent: #2e2424;
+    --yield-accent-ink: #fcf9f8;
+    --yield-accent-soft: #eadbd8;
+    --yield-deck: #2e2424;
+    --yield-deck-ink: #fcf9f8;
+    --yield-deck-muted: #cbb7b3;
+    --yield-deck-line: #473939;
+    --yield-deck-cta: #eadbd8;
+    --yield-deck-cta-ink: #2e2424;
 
-    --chart-line: #3b3134;
-    --chart-target: #524247;
-    --chart-grid: #dfaeb8;
-    --chart-axis: #524247;
-    --chart-dot-bg: #fff5f5;
+    --chart-line: #2e2424;
+    --chart-target: #786867;
+    --chart-grid: #e2d1ce;
+    --chart-axis: #786867;
+    --chart-dot-bg: #fcf9f8;
   }
 
   input::placeholder,
   textarea::placeholder {
-    opacity: 0.65;
+    opacity: 1;
   }
 
   html {

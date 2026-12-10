@@ -593,7 +593,7 @@ export function BrewConfigurator({
                   onClick={() => onChangeGrinderModel(option.id)}
                   className={`h-7 px-2.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-surface text-ink shadow-sm border border-line'
+                      ? 'bg-tab-active text-ink shadow-sm border border-line'
                       : 'text-ink-muted hover:text-ink border border-transparent'
                   }`}
                 >

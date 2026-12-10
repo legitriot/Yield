@@ -919,7 +919,7 @@ export function StepTimerList({
           </span>
         </div>
 
-        <ol className="space-y-1.5 border-t border-b border-line py-2">
+        <ol className="space-y-1 rounded-2xl border border-line bg-surface p-2">
           {steps.map((step, idx) => {
             const targetMs = step.durationSec * 1000;
             const elapsedMs = Math.min(elapsedMsByStep[step.id] ?? 0, targetMs);

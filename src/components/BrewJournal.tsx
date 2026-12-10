@@ -216,7 +216,7 @@ export function BrewJournal({
             onClick={() => setJournalSection('logs')}
             className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
               journalSection === 'logs'
-                ? 'bg-surface text-ink shadow-sm border border-line'
+                ? 'bg-tab-active text-ink shadow-sm border border-line'
                 : 'text-ink-muted hover:text-ink border border-transparent'
             }`}
           >
@@ -229,7 +229,7 @@ export function BrewJournal({
             onClick={() => setJournalSection('beans')}
             className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
               journalSection === 'beans'
-                ? 'bg-surface text-ink shadow-sm border border-line'
+                ? 'bg-tab-active text-ink shadow-sm border border-line'
                 : 'text-ink-muted hover:text-ink border border-transparent'
             }`}
           >
@@ -283,7 +283,7 @@ export function BrewJournal({
                   }}
                   className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     beanShelfView === 'active'
-                      ? 'bg-surface text-ink shadow-sm border border-line'
+                      ? 'bg-tab-active text-ink shadow-sm border border-line'
                       : 'text-ink-muted hover:text-ink border border-transparent'
                   }`}
                 >
@@ -299,7 +299,7 @@ export function BrewJournal({
                   }}
                   className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     beanShelfView === 'archived'
-                      ? 'bg-surface text-ink shadow-sm border border-line'
+                      ? 'bg-tab-active text-ink shadow-sm border border-line'
                       : 'text-ink-muted hover:text-ink border border-transparent'
                   }`}
                 >
@@ -547,7 +547,7 @@ export function BrewJournal({
 
           {/* Empty State */}
           {filteredLogs.length === 0 ? (
-            <div className="py-16 px-6 text-center border-t border-b border-line">
+            <div className="py-16 px-6 text-center rounded-2xl border border-line bg-surface">
               <p className="text-base font-semibold text-ink">
                 {logs.length === 0 ? t.noBrewsLogged : t.noMatchingLogs}
               </p>
@@ -579,8 +579,8 @@ export function BrewJournal({
               </div>
             </div>
           ) : (
-            /* Clean Hairline-Separated Log List with Shot-to-Shot Dial-In Deltas */
-            <ul className="divide-y divide-line border-t border-b border-line">
+            /* Elevated Brew Log Cards with Shot-to-Shot Dial-In Deltas */
+            <ul className="space-y-3">
               {filteredLogs.map((entry) => {
                 const isEditing = editingId === entry.id;
                 const isConfirmingDelete = confirmDeleteId === entry.id;
@@ -593,7 +593,10 @@ export function BrewJournal({
                 const deltas = getDialInDeltas(entry);
 
                 return (
-                  <li key={entry.id} className="py-5">
+                  <li
+                    key={entry.id}
+                    className="rounded-2xl border border-line bg-surface p-4 sm:p-5"
+                  >
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                       {/* Coffee Title, Unboxed Metadata, Dial-In Deltas & Notes */}
                       <div className="min-w-0 flex-1">

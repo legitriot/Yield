@@ -62,10 +62,10 @@ const THEME_OPTIONS: Array<{
   id: ThemeMode;
   swatches: [string, string, string, string];
 }> = [
-  { id: 'system', swatches: ['#FFFFFF', '#C6C6C6', '#222222', '#000000'] },
-  { id: 'light', swatches: ['#FFFFFF', '#C6C6C6', '#222222', '#000000'] },
-  { id: 'dark', swatches: ['#000000', '#222222', '#C6C6C6', '#FFFFFF'] },
-  { id: 'pastel', swatches: ['#FFF5F5', '#F7D6D0', '#E2B4BD', '#4A4A4A'] },
+  { id: 'system', swatches: ['#F4F4F5', '#FFFFFF', '#E4E4E7', '#18181B'] },
+  { id: 'light', swatches: ['#F4F4F5', '#FFFFFF', '#E4E4E7', '#18181B'] },
+  { id: 'dark', swatches: ['#111113', '#18181B', '#242428', '#E4E4E7'] },
+  { id: 'pastel', swatches: ['#F5ECEA', '#FCF9F8', '#EADBD8', '#2E2424'] },
 ];
 
 export function SettingsPage({
@@ -331,7 +331,7 @@ export function SettingsPage({
             {importError && (
               <div
                 role="alert"
-                className="rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-ink"
+                className="rounded-xl border border-line-strong bg-bg px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-ink"
               >
                 <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{importError}</span>
@@ -381,7 +381,7 @@ export function SettingsPage({
                         className={`p-3 rounded-xl text-start transition-all cursor-pointer flex items-start justify-between gap-2 ${
                           selected
                             ? 'bg-accent-soft border border-accent shadow-[inset_0_0_0_1px_var(--yield-accent)]'
-                            : 'bg-surface-muted border border-line hover:border-line-strong'
+                            : 'bg-bg border border-line hover:border-line-strong'
                         }`}
                       >
                         <div>
@@ -459,7 +459,7 @@ export function SettingsPage({
                       <span
                         className="w-5 h-5 rounded-full border border-black/15"
                         style={{
-                          background: 'linear-gradient(90deg, #FFFFFF 50%, #000000 50%)',
+                          background: 'linear-gradient(90deg, #F4F4F5 50%, #111113 50%)',
                         }}
                       />
                       <Monitor className="w-4 h-4 text-ink-muted" />
