@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BREW_METHODS, convertGrinderClicks } from '../data/recipes';
 import { TRANSLATIONS, getRecipeLocalized } from '../i18n/translations';
 import {
@@ -37,7 +37,6 @@ interface BrewJournalProps {
   logs: BrewLogEntry[];
   beans: CoffeeBean[];
   activeBeanId: string;
-  activeMethodId: BrewMethodId;
   isCloudLoading?: boolean;
   onOpenAddBean: () => void;
   onEditBean: (bean: CoffeeBean) => void;
@@ -58,7 +57,6 @@ export function BrewJournal({
   logs,
   beans,
   activeBeanId,
-  activeMethodId,
   isCloudLoading = false,
   onOpenAddBean,
   onEditBean,
@@ -73,9 +71,7 @@ export function BrewJournal({
 }: BrewJournalProps) {
   const t = TRANSLATIONS[lang];
   const [journalSection, setJournalSection] = useState<'logs' | 'beans'>('logs');
-  const [methodFilter, setMethodFilter] = useState<BrewMethodId | 'all'>(() =>
-    logs.some((entry) => entry.methodId === activeMethodId) ? activeMethodId : 'all'
-  );
+  const [methodFilter, setMethodFilter] = useState<BrewMethodId | 'all'>('all');
   const [beanFilter, setBeanFilter] = useState<string>('all');
   const [beanShelfView, setBeanShelfView] = useState<'active' | 'archived'>('active');
   const [searchQuery, setSearchQuery] = useState('');
@@ -94,8 +90,76 @@ export function BrewJournal({
     return map;
   }, [beans]);
 
-  const resolveCoffeeName = (entry: BrewLogEntry) =>
-    (entry.beanId ? beanNameById.get(entry.beanId) : undefined) ?? entry.coffeeName;
+  const beanIdByLowerName = useMemo(() => {
+    const map = new Map<string, string>();
+    beans.forEach((b) => {
+      const normalized = b.name.trim().toLowerCase();
+      if (normalized && !map.has(normalized)) {
+        map.set(normalized, b.id);
+      }
+    });
+    return map;
+  }, [beans]);
+
+  const resolveLogBeanIdentity = (entry: BrewLogEntry): { key: string; label: string } => {
+    const normalizedName = entry.coffeeName.trim().toLowerCase();
+    const matchedBeanId =
+      entry.beanId && beanNameById.has(entry.beanId)
+        ? entry.beanId
+        : beanIdByLowerName.get(normalizedName);
+
+    if (matchedBeanId) {
+      return {
+        key: `bean:${matchedBeanId}`,
+        label: beanNameById.get(matchedBeanId) ?? entry.coffeeName,
+      };
+    }
+
+    const fallbackName = entry.coffeeName.trim() || t.untitledCoffee;
+    return {
+      key: `name:${fallbackName.toLowerCase()}`,
+      label: fallbackName,
+    };
+  };
+
+  const resolveCoffeeName = (entry: BrewLogEntry) => resolveLogBeanIdentity(entry).label;
+
+  // Dynamic brew methods present in at least one saved log
+  const availableMethods = useMemo(() => {
+    const loggedMethodIds = new Set(logs.map((entry) => entry.methodId));
+    return BREW_METHODS.filter((method) => loggedMethodIds.has(method.id));
+  }, [logs]);
+
+  // Dynamic coffee beans present in at least one saved log, ordered most recently brewed first
+  const availableLoggedBeans = useMemo(() => {
+    const sortedByRecency = [...logs].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    const seen = new Set<string>();
+    const result: Array<{ key: string; label: string }> = [];
+    for (const entry of sortedByRecency) {
+      const identity = resolveLogBeanIdentity(entry);
+      if (!seen.has(identity.key)) {
+        seen.add(identity.key);
+        result.push(identity);
+      }
+    }
+    return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logs, beanNameById, beanIdByLowerName, t.untitledCoffee]);
+
+  // Auto-reset filters if the last log for a selected method or bean is removed
+  useEffect(() => {
+    if (methodFilter !== 'all' && !availableMethods.some((m) => m.id === methodFilter)) {
+      setMethodFilter('all');
+    }
+  }, [availableMethods, methodFilter]);
+
+  useEffect(() => {
+    if (beanFilter !== 'all' && !availableLoggedBeans.some((b) => b.key === beanFilter)) {
+      setBeanFilter('all');
+    }
+  }, [availableLoggedBeans, beanFilter]);
 
   // Map each log to its immediately preceding brew for the same bean + method to compute dial-in deltas
   const prevSameDialInMap = useMemo(() => {
@@ -121,14 +185,8 @@ export function BrewJournal({
       if (methodFilter !== 'all' && entry.methodId !== methodFilter) {
         return false;
       }
-      if (beanFilter !== 'all') {
-        const matchesBeanId = entry.beanId === beanFilter;
-        const selectedBeanName = beanNameById.get(beanFilter)?.toLowerCase();
-        const matchesName =
-          selectedBeanName && entry.coffeeName.toLowerCase() === selectedBeanName;
-        if (!matchesBeanId && !matchesName) {
-          return false;
-        }
+      if (beanFilter !== 'all' && resolveLogBeanIdentity(entry).key !== beanFilter) {
+        return false;
       }
       if (!q) return true;
       const coffeeName = resolveCoffeeName(entry);
@@ -147,7 +205,7 @@ export function BrewJournal({
       );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [logs, methodFilter, beanFilter, searchQuery, lang, t, beanNameById]);
+  }, [logs, methodFilter, beanFilter, searchQuery, lang, t, beanNameById, beanIdByLowerName]);
 
   const startEditing = (entry: BrewLogEntry) => {
     setEditingId(entry.id);
@@ -469,45 +527,26 @@ export function BrewJournal({
       ) : (
         /* Brew Logs View — Directly Accessible at Top with Bean Filter, Method Filter & Dial-In Deltas */
         <div className="space-y-5">
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              {/* Bean Filter Select */}
-              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                <select
-                  aria-label={t.filterByBeanLabel}
-                  value={beanFilter}
-                  onChange={(e) => setBeanFilter(e.target.value)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-line bg-surface text-xs font-medium text-ink focus:border-accent focus:outline-none max-w-full sm:max-w-[220px]"
-                >
-                  <option value="all">{t.allBeans}</option>
-                  {beans.map((bean) => (
-                    <option key={bean.id} value={bean.id}>
-                      {bean.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Search Box */}
-              <div className="relative w-full sm:w-72">
-                <Search
-                  className="w-4 h-4 text-ink-muted absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  aria-label={t.searchPlaceholder}
-                  className="w-full min-h-[44px] ps-10 pe-3.5 py-2 rounded-xl border border-line bg-surface text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
-                />
-              </div>
+          <div className="flex flex-col gap-2.5">
+            {/* Search Box */}
+            <div className="relative w-full sm:max-w-sm">
+              <Search
+                className="w-4 h-4 text-ink-muted absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchPlaceholder}
+                className="w-full min-h-[44px] ps-10 pe-3.5 py-2 rounded-xl border border-line bg-surface text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              />
             </div>
 
-            {/* Interactive Method Filter Bar */}
+            {/* Dynamic Brew Method Filter Pills (Only Methods With Saved Logs) */}
             <div
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
               role="group"
               aria-label={t.aria.filterByMethod}
             >
@@ -524,7 +563,7 @@ export function BrewJournal({
                 {t.allMethods}
               </button>
 
-              {BREW_METHODS.map((method) => {
+              {availableMethods.map((method) => {
                 const active = methodFilter === method.id;
                 return (
                   <button
@@ -539,6 +578,45 @@ export function BrewJournal({
                     }`}
                   >
                     {t.methodNames[method.id].shortName}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Dynamic Bean Filter Pills (Only Beans With Saved Logs, Most Recent First) */}
+            <div
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+              role="group"
+              aria-label={t.filterByBeanLabel}
+            >
+              <button
+                type="button"
+                onClick={() => setBeanFilter('all')}
+                aria-pressed={beanFilter === 'all'}
+                className={`h-9 px-3.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  beanFilter === 'all'
+                    ? 'bg-accent text-accent-ink border-accent'
+                    : 'bg-surface text-ink-muted border-line hover:border-line-strong hover:text-ink'
+                }`}
+              >
+                {t.allBeans}
+              </button>
+
+              {availableLoggedBeans.map((beanItem) => {
+                const active = beanFilter === beanItem.key;
+                return (
+                  <button
+                    key={beanItem.key}
+                    type="button"
+                    onClick={() => setBeanFilter(beanItem.key)}
+                    aria-pressed={active}
+                    className={`h-9 px-3.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-accent text-accent-ink border-accent'
+                        : 'bg-surface text-ink-muted border-line hover:border-line-strong hover:text-ink'
+                    }`}
+                  >
+                    {beanItem.label}
                   </button>
                 );
               })}

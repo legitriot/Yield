@@ -1,10 +1,8 @@
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   ArrowRight,
-  BookOpen,
   ChevronDown,
   ChevronUp,
-  Coffee,
   Plus,
   Settings,
   Timer,
@@ -15,6 +13,7 @@ import { AppFooter } from './components/AppFooter';
 import { BrewConfigurator } from './components/BrewConfigurator';
 import { BrewJournal } from './components/BrewJournal';
 import { LogBrewModal } from './components/LogBrewModal';
+import { ClosedNotebookIcon, GooseneckKettleIcon } from './components/NavIcons';
 import { OfflineNotice } from './components/PWAInstallControls';
 import { SettingsPage } from './components/SettingsPage';
 import { StepTimerList, ActiveTimerBannerState } from './components/StepTimerList';
@@ -1394,7 +1393,6 @@ export default function App() {
             logs={logs}
             beans={beans}
             activeBeanId={config.beanId}
-            activeMethodId={config.methodId}
             isCloudLoading={isCloudLoading}
             onOpenAddBean={() => openAddBeanModal('journal')}
             onEditBean={openEditBeanModal}
@@ -1607,7 +1605,10 @@ export default function App() {
               activeTab === 'journal' ? 'text-accent font-semibold' : 'text-ink-muted'
             }`}
           >
-            <BookOpen className="w-5 h-5" strokeWidth={activeTab === 'journal' ? 2.2 : 1.75} />
+            <ClosedNotebookIcon
+              className="w-5 h-5"
+              strokeWidth={activeTab === 'journal' ? 2.2 : 1.75}
+            />
             <span className="text-[11px] leading-none">{t.navJournal}</span>
           </button>
 
@@ -1619,7 +1620,10 @@ export default function App() {
               activeTab === 'brew' ? 'text-accent font-semibold' : 'text-ink-muted'
             }`}
           >
-            <Coffee className="w-5 h-5" strokeWidth={activeTab === 'brew' ? 2.2 : 1.75} />
+            <GooseneckKettleIcon
+              className="w-5 h-5"
+              strokeWidth={activeTab === 'brew' ? 2.2 : 1.75}
+            />
             <span className="text-[11px] leading-none">{t.navBrew}</span>
           </button>
         </div>
