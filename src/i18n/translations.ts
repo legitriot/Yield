@@ -302,13 +302,11 @@ export interface Translations {
   supportTabCrypto: string;
   supportReymitBtn: string;
   supportReymitHelper: string;
-  supportLowestFee: string;
+  supportBscHelper: string;
   supportCopyAddress: string;
   supportCopied: string;
   supportWalletLabel: string;
   supportWarnBep20: string;
-  supportWarnTrc20: string;
-  supportWarnDoge: string;
   aria: {
     primaryNav: string;
     mobileNav: string;
@@ -338,7 +336,6 @@ export interface Translations {
     selectGrinder: string;
     ratioInput: string;
     supportTabs: string;
-    selectCryptoNetwork: string;
   };
 }
 
@@ -687,13 +684,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     supportTabCrypto: 'International (Crypto)',
     supportReymitBtn: 'Donate via Reymit (ریمیـت)',
     supportReymitHelper: 'Supports all Iranian bank cards (Shaparak).',
-    supportLowestFee: 'Lowest fee',
+    supportBscHelper: 'Send any asset you prefer on BNB Smart Chain (BNB, USDT, USDC, etc.).',
     supportCopyAddress: 'Copy Address',
     supportCopied: 'Copied!',
     supportWalletLabel: 'Wallet Address',
-    supportWarnBep20: 'Send only USDT on BNB Smart Chain (BEP-20).',
-    supportWarnTrc20: 'Send only USDT on the TRON (TRC-20) network.',
-    supportWarnDoge: 'Send only native DOGE on the Dogecoin network.',
+    supportWarnBep20: 'Send only BNB or BEP-20 tokens on the BNB Smart Chain (BSC) network.',
     aria: {
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
@@ -723,7 +718,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       selectGrinder: 'Select Comandante grinder axle',
       ratioInput: 'Brew ratio value',
       supportTabs: 'Donation payment region',
-      selectCryptoNetwork: 'Select cryptocurrency network',
     },
   },
   fa: {
@@ -1060,13 +1054,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     supportTabCrypto: 'بین‌المللی (رمزارز)',
     supportReymitBtn: 'حمایت از طریق ریمیـت (Reymit)',
     supportReymitHelper: 'پشتیبانی از تمام کارت‌های بانکی عضو شتاب (شاپرک).',
-    supportLowestFee: 'کمترین کارمزد',
+    supportBscHelper: 'هر دارایی دلخواه خود را روی شبکه BNB Smart Chain ارسال کنید (BNB، USDT، USDC و غیره).',
     supportCopyAddress: 'کپی آدرس',
     supportCopied: 'کپی شد!',
     supportWalletLabel: 'آدرس کیف پول',
-    supportWarnBep20: 'فقط تتر (USDT) روی شبکه BNB Smart Chain (BEP-20) ارسال کنید.',
-    supportWarnTrc20: 'فقط تتر (USDT) روی شبکه ترون (TRC-20) ارسال کنید.',
-    supportWarnDoge: 'فقط دوج‌کوین (DOGE) روی شبکه اصلی Dogecoin ارسال کنید.',
+    supportWarnBep20: 'فقط BNB یا توکن‌های BEP-20 را روی شبکه BNB Smart Chain (BSC) ارسال کنید.',
     aria: {
       primaryNav: 'ناوبری اصلی',
       mobileNav: 'ناوبری موبایل',
@@ -1096,7 +1088,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       selectGrinder: 'انتخاب مدل آسیاب کوماندانته',
       ratioInput: 'مقدار نسبت دم‌آوری',
       supportTabs: 'انتخاب روش پرداخت حمایتی',
-      selectCryptoNetwork: 'انتخاب شبکه رمزارز',
     },
   },
 };

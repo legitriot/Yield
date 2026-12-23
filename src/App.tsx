@@ -1606,8 +1606,8 @@ export default function App() {
             }`}
           >
             <ClosedNotebookIcon
-              className="w-5 h-5"
-              strokeWidth={activeTab === 'journal' ? 2.2 : 1.75}
+              className="w-6 h-6"
+              strokeWidth={activeTab === 'journal' ? 2.1 : 1.75}
             />
             <span className="text-[11px] leading-none">{t.navJournal}</span>
           </button>
@@ -1621,8 +1621,8 @@ export default function App() {
             }`}
           >
             <GooseneckKettleIcon
-              className="w-5 h-5"
-              strokeWidth={activeTab === 'brew' ? 2.2 : 1.75}
+              className="w-6 h-6"
+              strokeWidth={activeTab === 'brew' ? 2.1 : 1.75}
             />
             <span className="text-[11px] leading-none">{t.navBrew}</span>
           </button>

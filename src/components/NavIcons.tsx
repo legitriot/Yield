@@ -4,7 +4,7 @@ interface NavIconProps {
 }
 
 export function ClosedNotebookIcon({
-  className = 'w-5 h-5',
+  className = 'w-6 h-6',
   strokeWidth = 1.75,
 }: NavIconProps) {
   return (
@@ -18,16 +18,16 @@ export function ClosedNotebookIcon({
       className={className}
       aria-hidden="true"
     >
-      <rect x="5" y="3.5" width="14" height="17" rx="2" />
-      <path d="M9 3.5v17" />
-      <path d="M12.5 8.5h3.5" />
-      <path d="M12.5 11.5h2.5" />
+      <rect x="4" y="3.5" width="16" height="17" rx="2.2" />
+      <path d="M8.5 3.5v17" />
+      <path d="M12 8.5h4.5" />
+      <path d="M12 12h3" />
     </svg>
   );
 }
 
 export function GooseneckKettleIcon({
-  className = 'w-5 h-5',
+  className = 'w-6 h-6',
   strokeWidth = 1.75,
 }: NavIconProps) {
   return (
@@ -42,15 +42,14 @@ export function GooseneckKettleIcon({
       aria-hidden="true"
     >
       {/* Kettle vessel body */}
-      <path d="M9 9h7.5l1 8.4a1.5 1.5 0 0 1-1.5 1.6H9.5A1.5 1.5 0 0 1 8 17.4L9 9z" />
-      {/* Lid rim & knob */}
-      <path d="M8.2 9h9.1" />
-      <path d="M12.75 6.5V9" />
-      <path d="M11.25 6.5h3" />
+      <path d="M8.2 6.8h8.6l1.15 11.9a1.8 1.8 0 0 1-1.8 1.9H8.85a1.8 1.8 0 0 1-1.8-1.9L8.2 6.8z" />
+      {/* Lid rim & rounded knob */}
+      <path d="M7.2 6.8h10.6" />
+      <path d="M11 6.8V5a1.5 1.5 0 0 1 3 0v1.8" />
       {/* S-curve pour-over gooseneck spout */}
-      <path d="M8.3 16.8C5.4 16.8 5 14.2 4.6 11.4c-.3-2-1-2.9-2.1-3.2" />
+      <path d="M7.15 18.2C4.7 18.2 4.3 14.2 3.9 10.6c-.25-1.9-.8-3-1.7-3.5" />
       {/* Rear handle */}
-      <path d="M16.8 10.8h2.2a1.8 1.8 0 0 1 1.8 1.8v2.2a1.8 1.8 0 0 1-1.8 1.8h-1.6" />
+      <path d="M17.05 9.2h2.45a2 2 0 0 1 2 2v3.6a2 2 0 0 1-2 2h-1.75" />
     </svg>
   );
 }

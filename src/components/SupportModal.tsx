@@ -12,39 +12,10 @@ interface SupportModalProps {
 }
 
 type SupportTab = 'iran' | 'crypto';
-type CryptoOptionId = 'usdt-bep20' | 'usdt-trc20' | 'doge';
-
-interface CryptoOption {
-  id: CryptoOptionId;
-  shortLabel: string;
-  fullLabel: string;
-  address: string;
-  hasLowestFeeBadge?: boolean;
-}
 
 const REYMIT_URL = 'https://reymit.ir/yield';
-
-const CRYPTO_OPTIONS: readonly CryptoOption[] = [
-  {
-    id: 'usdt-bep20',
-    shortLabel: 'USDT (BEP-20)',
-    fullLabel: 'USDT • BNB Smart Chain (BEP-20)',
-    address: '0x098DFc2c8D71054229546360A5f7af06Bea71325',
-    hasLowestFeeBadge: true,
-  },
-  {
-    id: 'usdt-trc20',
-    shortLabel: 'USDT (TRC-20)',
-    fullLabel: 'USDT • TRON (TRC-20)',
-    address: 'TRz9B7PLUTCHmawwq5qXYhvyyBkvp944GQ',
-  },
-  {
-    id: 'doge',
-    shortLabel: 'Dogecoin',
-    fullLabel: 'Dogecoin (DOGE)',
-    address: 'DEcBxx8JK3chpA9JwkF3q74s9vr1dnVi3W',
-  },
-] as const;
+const BSC_NETWORK_LABEL = 'BNB Smart Chain (BEP-20)';
+const BSC_WALLET_ADDRESS = '0x098DFc2c8D71054229546360A5f7af06Bea71325';
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -79,7 +50,6 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
   const copyTimerRef = useRef<number | null>(null);
 
   const [activeTab, setActiveTab] = useState<SupportTab>('iran');
-  const [selectedCryptoId, setSelectedCryptoId] = useState<CryptoOptionId>('usdt-bep20');
   const [copied, setCopied] = useState(false);
 
   useModalFocusTrap(isOpen, dialogRef, onClose);
@@ -104,26 +74,8 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
 
   if (!isOpen) return null;
 
-  const selectedCrypto =
-    CRYPTO_OPTIONS.find((item) => item.id === selectedCryptoId) ?? CRYPTO_OPTIONS[0];
-
-  const warningByCrypto: Record<CryptoOptionId, string> = {
-    'usdt-bep20': t.supportWarnBep20,
-    'usdt-trc20': t.supportWarnTrc20,
-    doge: t.supportWarnDoge,
-  };
-
-  const handleSelectCrypto = (id: CryptoOptionId) => {
-    setSelectedCryptoId(id);
-    setCopied(false);
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = null;
-    }
-  };
-
   const handleCopyAddress = async () => {
-    const ok = await copyTextToClipboard(selectedCrypto.address);
+    const ok = await copyTextToClipboard(BSC_WALLET_ADDRESS);
     if (!ok) return;
     setCopied(true);
     if (copyTimerRef.current !== null) {
@@ -239,55 +191,24 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
           ) : (
             /* Section B — International (Crypto) */
             <div className="space-y-4">
-              {/* Single-Network Pill Selector */}
-              <div
-                role="radiogroup"
-                aria-label={t.aria.selectCryptoNetwork}
-                className="flex flex-wrap items-center gap-1.5"
-              >
-                {CRYPTO_OPTIONS.map((option) => {
-                  const isSelected = option.id === selectedCrypto.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      onClick={() => handleSelectCrypto(option.id)}
-                      className={`h-8 px-3 rounded-full border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                        isSelected
-                          ? 'bg-accent text-accent-ink border-accent'
-                          : 'bg-surface text-ink-muted border-line hover:border-line-strong hover:text-ink'
-                      }`}
-                    >
-                      {option.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Selected Network Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span dir="ltr" className="text-sm font-semibold text-ink tracking-tight">
-                  {selectedCrypto.fullLabel}
-                </span>
-                {selectedCrypto.hasLowestFeeBadge && (
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-accent-soft text-accent border border-accent/25 whitespace-nowrap">
-                    {t.supportLowestFee}
-                  </span>
-                )}
+              {/* Network Header */}
+              <div className="text-center space-y-1">
+                <div dir="ltr" className="text-sm font-semibold text-ink tracking-tight">
+                  {BSC_NETWORK_LABEL}
+                </div>
+                <p className="text-xs text-ink-muted leading-relaxed">{t.supportBscHelper}</p>
               </div>
 
               {/* Scannable QR Code (High-Contrast White Quiet Zone Across All Themes) */}
               <div className="flex justify-center py-1">
                 <div className="bg-white p-3.5 rounded-2xl border border-line inline-flex items-center justify-center">
                   <QRCodeSVG
-                    value={selectedCrypto.address}
+                    value={BSC_WALLET_ADDRESS}
                     size={160}
                     level="M"
                     bgColor="#ffffff"
                     fgColor="#18181b"
-                    title={selectedCrypto.fullLabel}
+                    title={BSC_NETWORK_LABEL}
                   />
                 </div>
               </div>
@@ -300,7 +221,7 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
                     dir="ltr"
                     className="font-mono tabular-nums text-xs text-ink break-all select-all leading-relaxed"
                   >
-                    {selectedCrypto.address}
+                    {BSC_WALLET_ADDRESS}
                   </div>
                 </div>
 
@@ -338,7 +259,7 @@ export function SupportModal({ isOpen, lang, onClose }: SupportModalProps) {
                   className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
-                <span>{warningByCrypto[selectedCrypto.id]}</span>
+                <span>{t.supportWarnBep20}</span>
               </div>
             </div>
           )}
