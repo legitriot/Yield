@@ -2,6 +2,7 @@ import { AlertCircle, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { TRANSLATIONS } from '../i18n/translations';
 import { BeanProcess, BeanRoast, CoffeeBean, Language } from '../types/brew';
+import { generateRecordId } from '../utils/id';
 import { useModalFocusTrap } from '../utils/useModalFocusTrap';
 
 interface AddBeanModalProps {
@@ -73,7 +74,7 @@ export function AddBeanModal({
     const savedBean: CoffeeBean = {
       id: editingBean
         ? editingBean.id
-        : `bean-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        : generateRecordId('bean'),
       name: trimmedName,
       roaster: roaster.trim(),
       origin: origin.trim(),

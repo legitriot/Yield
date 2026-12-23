@@ -1108,8 +1108,11 @@ export default function App() {
     showToast(t.exportDoneToast);
   };
 
-  const handleImportJson = async (backup: YieldBackupData, mode: BackupImportMode) => {
-    if (isImportingData) return;
+  const handleImportJson = async (
+    backup: YieldBackupData,
+    mode: BackupImportMode
+  ): Promise<boolean> => {
+    if (isImportingData) return false;
     setIsImportingData(true);
     try {
       const nextBeans =
@@ -1131,6 +1134,14 @@ export default function App() {
                 (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
               );
             })();
+
+      // Persist to cloud FIRST so UI state never diverges if a write fails
+      if (user) {
+        await importWorkspaceToCloud(user.uid, backup, mode, beans, logs);
+      } else {
+        setBeans(nextBeans);
+        setLogs(nextLogs);
+      }
 
       if (backup.dialInByKey) {
         setDialInByKey((prev) =>
@@ -1177,17 +1188,12 @@ export default function App() {
         }));
       }
 
-      if (user) {
-        await importWorkspaceToCloud(user.uid, backup, mode, beans, logs);
-      } else {
-        setBeans(nextBeans);
-        setLogs(nextLogs);
-      }
-
       const feedbackLang = prefs?.lang ?? lang;
       showToast(TRANSLATIONS[feedbackLang].importDoneToast(backup.beans.length, backup.logs.length));
-    } catch (err) {
-      reportCloudError(err);
+      return true;
+    } catch {
+      showToast(t.importFailedToast);
+      return false;
     } finally {
       setIsImportingData(false);
     }

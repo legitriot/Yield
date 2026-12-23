@@ -36,9 +36,22 @@ export interface YieldBackupData {
 
 export type BackupImportMode = 'merge' | 'replace';
 
-export const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+export type BackupParseErrorCode = 'invalid' | 'too_many_records';
 
+export type BackupParseResult =
+  | { ok: true; data: YieldBackupData }
+  | { ok: false; error: BackupParseErrorCode };
+
+export const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_BACKUP_BEANS = 500;
+export const MAX_BACKUP_LOGS = 2000;
+export const MAX_BACKUP_DIAL_IN_ENTRIES = 1000;
+
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
+const DIAL_IN_KEY_PATTERN =
+  /^[a-zA-Z0-9_\-]{1,128}:(v60|origami|chemex|pulsar|espresso|aeropress|clever|kalita|french-press)$/;
+
 const VALID_METHODS = new Set<BrewMethodId>([
   'v60',
   'origami',
@@ -65,10 +78,14 @@ const VALID_PROCESSES = new Set<BeanProcess>(['washed', 'natural', 'honey', 'ana
 const VALID_ROASTS = new Set<BeanRoast>(['light', 'medium', 'dark']);
 const VALID_BALANCES = new Set<ExtractionBalance>(['under', 'balanced', 'over']);
 
+export function isSafeRecordKey(key: string): boolean {
+  return key.length > 0 && !FORBIDDEN_OBJECT_KEYS.has(key);
+}
+
 function sanitizeId(raw: unknown, fallbackPrefix: string, index: number): string {
   if (typeof raw === 'string') {
     const cleaned = raw.trim().replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 128);
-    if (cleaned.length >= 1 && ID_PATTERN.test(cleaned)) {
+    if (cleaned.length >= 1 && ID_PATTERN.test(cleaned) && !FORBIDDEN_OBJECT_KEYS.has(cleaned)) {
       return cleaned;
     }
   }
@@ -103,8 +120,8 @@ function sanitizeIsoTimestamp(raw: unknown): string {
   return new Date().toISOString();
 }
 
-function sanitizeBean(raw: unknown, index: number): CoffeeBean | null {
-  if (!raw || typeof raw !== 'object') return null;
+export function sanitizeBean(raw: unknown, index: number): CoffeeBean | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;
   const name = clampString(record.name, 120);
   if (!name) return null;
@@ -124,8 +141,8 @@ function sanitizeBean(raw: unknown, index: number): CoffeeBean | null {
   };
 }
 
-function sanitizeBrewLog(raw: unknown, index: number): BrewLogEntry | null {
-  if (!raw || typeof raw !== 'object') return null;
+export function sanitizeBrewLog(raw: unknown, index: number): BrewLogEntry | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;
   const methodId = VALID_METHODS.has(record.methodId as BrewMethodId)
     ? (record.methodId as BrewMethodId)
@@ -170,8 +187,8 @@ function sanitizeBrewLog(raw: unknown, index: number): BrewLogEntry | null {
   };
 }
 
-function sanitizePreferences(raw: unknown): YieldBackupPreferences | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
+export function sanitizePreferences(raw: unknown): YieldBackupPreferences | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const p = raw as Record<string, unknown>;
   const prefs: YieldBackupPreferences = {};
 
@@ -213,16 +230,25 @@ function sanitizePreferences(raw: unknown): YieldBackupPreferences | undefined {
   return Object.keys(prefs).length > 0 ? prefs : undefined;
 }
 
-function sanitizeDialInMap(raw: unknown): Record<string, DialInSnapshot> | undefined {
+export function sanitizeDialInMap(
+  raw: unknown,
+  maxEntries = MAX_BACKUP_DIAL_IN_ENTRIES
+): Record<string, DialInSnapshot> | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-  const result: Record<string, DialInSnapshot> = {};
+  const result = Object.create(null) as Record<string, DialInSnapshot>;
+  let count = 0;
 
-  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
-    if (!key || key.length > 160 || !val || typeof val !== 'object') continue;
+  for (const key of Object.keys(raw as Record<string, unknown>)) {
+    if (!isSafeRecordKey(key) || !DIAL_IN_KEY_PATTERN.test(key)) continue;
+    const val = (raw as Record<string, unknown>)[key];
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
     const s = val as Record<string, unknown>;
-    if (typeof s.recipeId !== 'string' || s.recipeId.trim().length === 0) continue;
+    if (typeof s.recipeId !== 'string') continue;
+    const cleanRecipeId = s.recipeId.trim().replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 64);
+    if (!cleanRecipeId || !ID_PATTERN.test(cleanRecipeId)) continue;
+
     result[key] = {
-      recipeId: s.recipeId.trim().slice(0, 64),
+      recipeId: cleanRecipeId,
       grindLevel: VALID_GRINDS.has(s.grindLevel as GrindLevelId)
         ? (s.grindLevel as GrindLevelId)
         : 'medium-fine',
@@ -235,9 +261,17 @@ function sanitizeDialInMap(raw: unknown): Record<string, DialInSnapshot> | undef
       waterTempC: clampNumber(s.waterTempC, 0, 100, 93),
       targetTimeSec: clampNumber(s.targetTimeSec, 1, 3600, 180),
     };
+    count += 1;
+    if (count >= maxEntries) break;
   }
 
-  return Object.keys(result).length > 0 ? result : undefined;
+  if (count === 0) return undefined;
+  // Return a null-prototype-safe shallow plain object for JSON serialization & React state
+  const safePlain: Record<string, DialInSnapshot> = {};
+  for (const key of Object.keys(result)) {
+    safePlain[key] = result[key];
+  }
+  return safePlain;
 }
 
 export function buildYieldBackupPayload(input: {
@@ -272,11 +306,15 @@ export function downloadYieldBackupJson(payload: YieldBackupData): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function parseYieldBackupJson(rawText: string): YieldBackupData | null {
+export function parseYieldBackupJsonResult(rawText: string): BackupParseResult {
   try {
+    if (typeof rawText !== 'string' || rawText.length > MAX_BACKUP_FILE_BYTES) {
+      return { ok: false, error: 'invalid' };
+    }
+
     const parsed = JSON.parse(rawText) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
+      return { ok: false, error: 'invalid' };
     }
 
     const obj = parsed as Record<string, unknown>;
@@ -285,7 +323,22 @@ export function parseYieldBackupJson(rawText: string): YieldBackupData | null {
     const isMarkedBackup = obj.format === 'yield-backup';
 
     if (!isMarkedBackup && !hasBeansArray && !hasLogsArray) {
-      return null;
+      return { ok: false, error: 'invalid' };
+    }
+
+    if (hasBeansArray && (obj.beans as unknown[]).length > MAX_BACKUP_BEANS) {
+      return { ok: false, error: 'too_many_records' };
+    }
+    if (hasLogsArray && (obj.logs as unknown[]).length > MAX_BACKUP_LOGS) {
+      return { ok: false, error: 'too_many_records' };
+    }
+    if (
+      obj.dialInByKey &&
+      typeof obj.dialInByKey === 'object' &&
+      !Array.isArray(obj.dialInByKey) &&
+      Object.keys(obj.dialInByKey as Record<string, unknown>).length > MAX_BACKUP_DIAL_IN_ENTRIES
+    ) {
+      return { ok: false, error: 'too_many_records' };
     }
 
     const beansMap = new Map<string, CoffeeBean>();
@@ -309,7 +362,7 @@ export function parseYieldBackupJson(rawText: string): YieldBackupData | null {
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
     const preferences = sanitizePreferences(obj.preferences);
-    const dialInByKey = sanitizeDialInMap(obj.dialInByKey);
+    const dialInByKey = sanitizeDialInMap(obj.dialInByKey, MAX_BACKUP_DIAL_IN_ENTRIES);
 
     if (
       !isMarkedBackup &&
@@ -318,19 +371,27 @@ export function parseYieldBackupJson(rawText: string): YieldBackupData | null {
       !preferences &&
       !dialInByKey
     ) {
-      return null;
+      return { ok: false, error: 'invalid' };
     }
 
     return {
-      format: 'yield-backup',
-      version: 1,
-      exportedAt: sanitizeIsoTimestamp(obj.exportedAt),
-      preferences,
-      beans,
-      logs,
-      dialInByKey,
+      ok: true,
+      data: {
+        format: 'yield-backup',
+        version: 1,
+        exportedAt: sanitizeIsoTimestamp(obj.exportedAt),
+        preferences,
+        beans,
+        logs,
+        dialInByKey,
+      },
     };
   } catch {
-    return null;
+    return { ok: false, error: 'invalid' };
   }
+}
+
+export function parseYieldBackupJson(rawText: string): YieldBackupData | null {
+  const result = parseYieldBackupJsonResult(rawText);
+  return result.ok ? result.data : null;
 }

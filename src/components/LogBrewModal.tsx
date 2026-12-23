@@ -22,6 +22,7 @@ import {
   parseTimeInput,
   unitValueToGrams,
 } from '../utils/format';
+import { generateRecordId } from '../utils/id';
 import { useModalFocusTrap } from '../utils/useModalFocusTrap';
 
 interface LogBrewModalProps {
@@ -147,7 +148,7 @@ export function LogBrewModal({
         : chosenBean?.name ?? (customCoffeeName.trim() || t.untitledCoffee);
 
     const entry: BrewLogEntry = {
-      id: `brew-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: generateRecordId('brew'),
       createdAt: new Date().toISOString(),
       methodId: config.methodId,
       methodName: method.name,

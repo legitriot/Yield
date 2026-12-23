@@ -278,6 +278,8 @@ export interface Translations {
   confirmImportBtn: string;
   importInvalidError: string;
   importTooLargeError: string;
+  importTooManyRecordsError: string;
+  importFailedToast: string;
   exportDoneToast: string;
   importDoneToast: (beansCount: number, logsCount: number) => string;
   footerTagline: string;
@@ -655,6 +657,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     confirmImportBtn: 'Confirm Import',
     importInvalidError: 'Could not read this file. Please choose a valid Yield JSON backup.',
     importTooLargeError: 'File is too large (max 5 MB).',
+    importTooManyRecordsError:
+      'Backup exceeds safe limits (max 500 coffees, 2,000 logs, or 1,000 dial-in entries).',
+    importFailedToast: 'Import failed — your existing data was kept safe. Please try again.',
     exportDoneToast: 'JSON backup exported',
     importDoneToast: (beansCount, logsCount) =>
       `Imported ${beansCount} ${beansCount === 1 ? 'coffee' : 'coffees'} and ${logsCount} ${
@@ -1028,6 +1033,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     confirmImportBtn: 'تأیید و بازیابی',
     importInvalidError: 'فایل معتبر نیست. لطفاً یک فایل پشتیبان JSON مربوط به Yield انتخاب کنید.',
     importTooLargeError: 'حجم فایل بیش از حد مجاز است (حداکثر ۵ مگابایت).',
+    importTooManyRecordsError:
+      'تعداد رکوردهای فایل پشتیبان از حد مجاز بیشتر است (حداکثر ۵۰۰ قهوه، ۲٬۰۰۰ ثبت یا ۱٬۰۰۰ تنظیم دیال‌این).',
+    importFailedToast: 'ورود اطلاعات ناموفق بود — داده‌های قبلی شما حفظ شدند. لطفاً دوباره تلاش کنید.',
     exportDoneToast: 'فایل پشتیبان JSON ذخیره شد',
     importDoneToast: (beansCount, logsCount) => `${beansCount} قهوه و ${logsCount} ثبت وارد شد`,
     footerTagline: 'تایمر و دفترچه دم‌آوری قهوه',

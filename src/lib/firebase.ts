@@ -92,19 +92,14 @@ export enum OperationType {
 
 export interface FirestoreErrorInfo {
   error: string;
+  code?: string;
   operationType: OperationType;
   path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
+}
+
+function redactUserPath(path: string | null): string | null {
+  if (!path) return null;
+  return path.replace(/^users\/[^/]+/, 'users/[redacted]');
 }
 
 export function isTransientNetworkError(error: unknown): boolean {
@@ -124,24 +119,17 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const rawCode =
+    error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : undefined;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
+    ...(rawCode ? { code: rawCode } : {}),
     operationType,
-    path,
+    path: redactUserPath(path),
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  console.error('Firestore Error:', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -855,83 +843,93 @@ export async function importWorkspaceToCloud(
     }
   };
 
+  const fetchExistingIds = async (
+    subcollection: 'beans' | 'logs',
+    fallbackPrefix: string,
+    fallbackItems: Array<{ id: string }>,
+    maxDocs: number
+  ): Promise<Set<string>> => {
+    const ids = new Set<string>(fallbackItems.map((item) => sanitizeId(item.id, fallbackPrefix)));
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'users', uid, subcollection), where('ownerId', '==', uid), limit(maxDocs))
+      );
+      snap.forEach((docSnap) => {
+        ids.add(sanitizeId(docSnap.id, fallbackPrefix));
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, `users/${uid}/${subcollection}`);
+    }
+    return ids;
+  };
+
+  const existingBeanIds = await fetchExistingIds('beans', 'bean', existingBeans, 500);
+  const existingLogIds = await fetchExistingIds('logs', 'brew', existingLogs, 2000);
+
+  // Upsert incoming records FIRST (both Merge and Replace modes) so a failure never wipes existing data
+  const upsertOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+  const incomingBeanIds = new Set<string>();
+  const incomingLogIds = new Set<string>();
+
+  for (const bean of backup.beans) {
+    const safeId = sanitizeId(bean.id, 'bean');
+    incomingBeanIds.add(safeId);
+    const ref = doc(db, 'users', uid, 'beans', safeId);
+    if (existingBeanIds.has(safeId)) {
+      upsertOps.push((batch) =>
+        batch.update(ref, {
+          name: clampString(bean.name, 120, 'Single Origin'),
+          roaster: clampString(bean.roaster, 100),
+          origin: clampString(bean.origin, 120),
+          process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
+          roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
+          roastDate: sanitizeRoastDate(bean.roastDate),
+          tastingNotes: clampString(bean.tastingNotes, 240),
+          archived: Boolean(bean.archived),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      upsertOps.push((batch) => batch.set(ref, buildBeanCreatePayload(uid, bean, safeId)));
+    }
+  }
+
+  for (const entry of backup.logs) {
+    const safeId = sanitizeId(entry.id, 'brew');
+    incomingLogIds.add(safeId);
+    const ref = doc(db, 'users', uid, 'logs', safeId);
+    if (existingLogIds.has(safeId)) {
+      // Respect Firestore note-only update rule for existing brew logs
+      upsertOps.push((batch) =>
+        batch.update(ref, {
+          notes: clampString(entry.notes, 2000),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      upsertOps.push((batch) => batch.set(ref, buildBrewLogCreatePayload(uid, entry, safeId)));
+    }
+  }
+
+  if (upsertOps.length > 0) {
+    await runOps(upsertOps, `users/${uid}`);
+  }
+
+  // Only AFTER all incoming writes succeed, delete stale docs absent from the backup in Replace mode
   if (mode === 'replace') {
     const deleteOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
-    for (const bean of existingBeans) {
-      const safeId = sanitizeId(bean.id, 'bean');
-      deleteOps.push((batch) => batch.delete(doc(db, 'users', uid, 'beans', safeId)));
+    for (const oldBeanId of existingBeanIds) {
+      if (!incomingBeanIds.has(oldBeanId)) {
+        deleteOps.push((batch) => batch.delete(doc(db, 'users', uid, 'beans', oldBeanId)));
+      }
     }
-    for (const log of existingLogs) {
-      const safeId = sanitizeId(log.id, 'brew');
-      deleteOps.push((batch) => batch.delete(doc(db, 'users', uid, 'logs', safeId)));
+    for (const oldLogId of existingLogIds) {
+      if (!incomingLogIds.has(oldLogId)) {
+        deleteOps.push((batch) => batch.delete(doc(db, 'users', uid, 'logs', oldLogId)));
+      }
     }
     if (deleteOps.length > 0) {
       await runOps(deleteOps, `users/${uid}`);
-    }
-
-    const createOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
-    for (const bean of backup.beans) {
-      const safeId = sanitizeId(bean.id, 'bean');
-      createOps.push((batch) =>
-        batch.set(doc(db, 'users', uid, 'beans', safeId), buildBeanCreatePayload(uid, bean, safeId))
-      );
-    }
-    for (const entry of backup.logs) {
-      const safeId = sanitizeId(entry.id, 'brew');
-      createOps.push((batch) =>
-        batch.set(
-          doc(db, 'users', uid, 'logs', safeId),
-          buildBrewLogCreatePayload(uid, entry, safeId)
-        )
-      );
-    }
-    if (createOps.length > 0) {
-      await runOps(createOps, `users/${uid}`);
-    }
-  } else {
-    const existingBeanIds = new Set(existingBeans.map((b) => sanitizeId(b.id, 'bean')));
-    const existingLogIds = new Set(existingLogs.map((l) => sanitizeId(l.id, 'brew')));
-    const mergeOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
-
-    for (const bean of backup.beans) {
-      const safeId = sanitizeId(bean.id, 'bean');
-      const ref = doc(db, 'users', uid, 'beans', safeId);
-      if (existingBeanIds.has(safeId)) {
-        mergeOps.push((batch) =>
-          batch.update(ref, {
-            name: clampString(bean.name, 120, 'Single Origin'),
-            roaster: clampString(bean.roaster, 100),
-            origin: clampString(bean.origin, 120),
-            process: VALID_PROCESSES.has(bean.process) ? bean.process : 'washed',
-            roast: VALID_ROASTS.has(bean.roast) ? bean.roast : 'medium',
-            roastDate: sanitizeRoastDate(bean.roastDate),
-            tastingNotes: clampString(bean.tastingNotes, 240),
-            archived: Boolean(bean.archived),
-            updatedAt: serverTimestamp(),
-          })
-        );
-      } else {
-        mergeOps.push((batch) => batch.set(ref, buildBeanCreatePayload(uid, bean, safeId)));
-      }
-    }
-
-    for (const entry of backup.logs) {
-      const safeId = sanitizeId(entry.id, 'brew');
-      const ref = doc(db, 'users', uid, 'logs', safeId);
-      if (existingLogIds.has(safeId)) {
-        mergeOps.push((batch) =>
-          batch.update(ref, {
-            notes: clampString(entry.notes, 2000),
-            updatedAt: serverTimestamp(),
-          })
-        );
-      } else {
-        mergeOps.push((batch) => batch.set(ref, buildBrewLogCreatePayload(uid, entry, safeId)));
-      }
-    }
-
-    if (mergeOps.length > 0) {
-      await runOps(mergeOps, `users/${uid}`);
     }
   }
 

@@ -25,7 +25,7 @@ import {
   BackupImportMode,
   MAX_BACKUP_FILE_BYTES,
   YieldBackupData,
-  parseYieldBackupJson,
+  parseYieldBackupJsonResult,
 } from '../utils/backup';
 import { MethodIcon } from './MethodIcon';
 
@@ -46,7 +46,7 @@ interface SettingsPageProps {
   logsCount: number;
   isImportingData?: boolean;
   onExportJson: () => void;
-  onImportJson: (data: YieldBackupData, mode: BackupImportMode) => Promise<void>;
+  onImportJson: (data: YieldBackupData, mode: BackupImportMode) => Promise<boolean>;
   onBack: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -122,13 +122,17 @@ export function SettingsPage({
 
     try {
       const text = await file.text();
-      const parsed = parseYieldBackupJson(text);
-      if (!parsed) {
+      const result = parseYieldBackupJsonResult(text);
+      if (!result.ok) {
         setPendingImport(null);
-        setImportError(t.importInvalidError);
+        setImportError(
+          result.error === 'too_many_records'
+            ? t.importTooManyRecordsError
+            : t.importInvalidError
+        );
         return;
       }
-      setPendingImport({ fileName: file.name, data: parsed });
+      setPendingImport({ fileName: file.name, data: result.data });
       setImportMode('merge');
     } catch {
       setPendingImport(null);
@@ -138,9 +142,11 @@ export function SettingsPage({
 
   const handleConfirmImport = async () => {
     if (!pendingImport || isImportingData) return;
-    await onImportJson(pendingImport.data, importMode);
-    setPendingImport(null);
-    setImportError(null);
+    const succeeded = await onImportJson(pendingImport.data, importMode);
+    if (succeeded) {
+      setPendingImport(null);
+      setImportError(null);
+    }
   };
 
   const themeLabels: Record<ThemeMode, { title: string; desc: string }> = {
